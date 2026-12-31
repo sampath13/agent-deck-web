@@ -1,0 +1,959 @@
+{
+  "$schema": "https://calm.finos.org/release/1.0/meta/calm.json",
+  "$id": "https://example.local/copilot-sessions-ui/architecture.calm.json",
+  "name": "Agent Sessions UI",
+  "description": "Local single-user web UI over GitHub Copilot CLI and Claude Code sessions: browse and search, thread view, SDK-based control, and a config-driven agent job runner. See SPEC.md.",
+  "metadata": [
+    {
+      "calm-notes": "Hand-written CALM 1.0 document. Validate with: npx @finos/calm-cli validate -a architecture.calm.json"
+    }
+  ],
+  "nodes": [
+    {
+      "unique-id": "user",
+      "node-type": "actor",
+      "name": "Developer",
+      "description": "The single local user. Works in a browser and in terminals running Copilot CLI or Claude Code."
+    },
+    {
+      "unique-id": "terminal-cli",
+      "node-type": "system",
+      "name": "Copilot CLI (terminal)",
+      "description": "Interactive Copilot CLI processes. Own a session while it is open; write events.jsonl and inuse.<pid>.lock in the session folder.",
+      "metadata": [
+        {
+          "owner": "external",
+          "one-owner-rule": "A session open in a terminal, active or idle, is read-only in the web UI. Ownership is decided by a living lock pid, not by live status."
+        }
+      ]
+    },
+    {
+      "unique-id": "spa",
+      "node-type": "webclient",
+      "name": "React SPA",
+      "description": "React 18 + TypeScript + Vite single page app: session list, thread view, composer and permission cards, new-session dialog, and a job-results screen. Hash routing. UI state in localStorage (theme, panel open/closed, panel width, filters, expanded groups). Sessions carry a provider chip; controls follow the provider's capabilities.",
+      "interfaces": [
+        {
+          "unique-id": "spa-url",
+          "url": "http://127.0.0.1:8770/"
+        }
+      ]
+    },
+    {
+      "unique-id": "backend",
+      "node-type": "service",
+      "name": "FastAPI backend",
+      "description": "Python FastAPI app: a provider-neutral core (API, search indexer, permission policy, pins) plus one adapter per provider.",
+      "interfaces": [
+        {
+          "unique-id": "backend-host-port",
+          "host": "127.0.0.1",
+          "port": 8770
+        }
+      ],
+      "metadata": [
+        {
+          "dev-ports": "backend 8765 (uvicorn --reload), frontend 5173 (Vite, proxies /api to 8765)"
+        },
+        {
+          "port-env": "COPILOT_UI_PORT"
+        }
+      ],
+      "controls": {
+        "local-only-access": {
+          "description": "Loopback bind. Required: Host must be localhost or 127.0.0.1 on every route, including the read API and static files (blocks DNS rebinding). Guards on /api/control: Origin (when present) must have a loopback hostname, and every non-GET request must carry the X-Requested-With: copilot-ui header.",
+          "requirements": []
+        },
+        "human-in-the-loop-permissions": {
+          "description": "One policy in the core decides auto or ask; Allow all is applied by the app, not the runtime. Ask-list matches (git push, git reset --hard, .env writes, appsettings.Production.json) always show a card. Copilot enforces this in the permission handler, which also always asks for sandbox-bypass or managed-approval requests; Claude uses a PreToolUse hook plus can_use_tool.",
+          "requirements": []
+        }
+      }
+    },
+    {
+      "unique-id": "session-store",
+      "node-type": "database",
+      "name": "Copilot session store",
+      "description": "~/.copilot/session-store.db (SQLite, opened read-only): sessions, turns, checkpoints, session_files, session_refs, FTS5 search_index, assistant_usage_events.",
+      "metadata": [
+        {
+          "access": "read-only",
+          "engine": "SQLite"
+        }
+      ]
+    },
+    {
+      "unique-id": "session-state",
+      "node-type": "database",
+      "name": "Session state folders",
+      "description": "~/.copilot/session-state/<id>/ with events.jsonl (append-only event log), workspace.yaml, and inuse.<pid>.lock files used to detect live sessions.",
+      "metadata": [
+        {
+          "access": "read-only",
+          "kind": "filesystem"
+        }
+      ]
+    },
+    {
+      "unique-id": "app-data",
+      "node-type": "database",
+      "name": "App data and config",
+      "description": "data/pins.json, data/cache/<job>.json (raw job results), data/jobs/ (working folder of job sessions, hidden from the session list), config/<job>.json and prompt files (all job behavior), backend/ask-rules.json, config/providers.json, logs/server.log.",
+      "metadata": [
+        {
+          "access": "read-write",
+          "kind": "filesystem"
+        }
+      ]
+    },
+    {
+      "unique-id": "copilot-runtime",
+      "node-type": "system",
+      "name": "Copilot runtime (SDK-spawned)",
+      "description": "copilot executable started by the Copilot SDK over stdio (COPILOT_SDK_DEFAULT_CONNECTION=stdio, RuntimeConnection.for_spawned_stdio(find_cli())). One runtime process hosts every web-held Copilot session and every Copilot job session. Writes its own inuse lock and events.jsonl.",
+      "metadata": [
+        {
+          "sdk": "microsoft-copilot-sdk 2.x",
+          "transport": "stdio"
+        }
+      ]
+    },
+    {
+      "unique-id": "job-runner",
+      "node-type": "service",
+      "name": "Agent job runner",
+      "description": "Generic, config-driven job runner inside the backend. Per refresh: shards run as separate throwaway agent sessions in parallel (max_parallel), enrich passes are merged by key, results are cached raw and grouped on read. A scheduler re-runs jobs older than refresh_minutes. Single-flight; retries after 5 minutes on failure. Each job config names its provider.",
+      "metadata": [
+        {
+          "model": "configurable cheap model",
+          "timeout-seconds": 600
+        }
+      ],
+      "controls": {
+        "read-only-agent": {
+          "description": "Only MCP tools on the job's allow list run; shell, files and other tools are rejected. Copilot: job permission handler, sessions deleted after each run. Claude: PreToolUse hook, transcripts not saved. Job sessions never appear in the session list.",
+          "requirements": []
+        }
+      }
+    },
+    {
+      "unique-id": "mcp-server",
+      "node-type": "system",
+      "name": "MCP servers",
+      "description": "MCP servers the user is already signed in to, loaded through the runtime's config discovery into web-held and job sessions. Job configs name the tools a job may call.",
+      "metadata": [
+        {
+          "owner": "external"
+        }
+      ]
+    },
+    {
+      "unique-id": "launcher",
+      "node-type": "service",
+      "name": "Always-on launcher",
+      "description": "Windows scheduled task CopilotSessionsUI runs pythonw.exe scripts/serve.py at logon (windowless, UTF-8 log, restart 3 times at 1 minute). Mac equivalent: a LaunchAgent with RunAtLoad and KeepAlive.",
+      "metadata": [
+        {
+          "platform": "windows",
+          "mac-equivalent": "launchd LaunchAgent"
+        }
+      ]
+    },
+    {
+      "unique-id": "model-service",
+      "node-type": "system",
+      "name": "GitHub Copilot model service",
+      "description": "Cloud service that runs the models. Prompts and the context the runtime includes (which can contain file contents and tool results) leave the machine.",
+      "metadata": [
+        {
+          "owner": "external"
+        }
+      ]
+    },
+    {
+      "unique-id": "customization-files",
+      "node-type": "database",
+      "name": "Agent and prompt folders",
+      "description": "~/.copilot/agents, ~/.copilot/prompts, <cwd>/.github/agents and <cwd>/.github/prompts, listed for the pickers.",
+      "metadata": [
+        {
+          "access": "read-only",
+          "kind": "filesystem"
+        }
+      ]
+    },
+    {
+      "unique-id": "copilot-adapter",
+      "node-type": "service",
+      "name": "Copilot adapter",
+      "description": "SessionProvider implementation for Copilot: reads the CLI files, controls sessions through the Copilot SDK."
+    },
+    {
+      "unique-id": "claude-adapter",
+      "node-type": "service",
+      "name": "Claude adapter",
+      "description": "SessionProvider implementation for Claude Code: reads transcripts, controls sessions through the Claude Agent SDK, enforces protected operations with a PreToolUse hook."
+    },
+    {
+      "unique-id": "search-index",
+      "node-type": "database",
+      "name": "App search index",
+      "description": "data/index.db (SQLite FTS5): session metadata and text from both providers. Rebuildable.",
+      "metadata": [
+        {
+          "access": "read-write"
+        }
+      ]
+    },
+    {
+      "unique-id": "claude-terminal",
+      "node-type": "system",
+      "name": "Claude Code (terminal or IDE)",
+      "description": "Interactive Claude Code processes. A session they hold is read-only in the web UI.",
+      "metadata": [
+        {
+          "owner": "external"
+        }
+      ]
+    },
+    {
+      "unique-id": "claude-transcripts",
+      "node-type": "database",
+      "name": "Claude transcripts",
+      "description": "~/.claude/projects/<encoded-cwd>/<session-id>.jsonl, plus subagent files.",
+      "metadata": [
+        {
+          "access": "read-only for the backend"
+        }
+      ]
+    },
+    {
+      "unique-id": "claude-status",
+      "node-type": "database",
+      "name": "Claude process status",
+      "description": "~/.claude/sessions/<pid>.json. Undocumented format, isolated in one module.",
+      "metadata": [
+        {
+          "access": "read-only for the backend"
+        }
+      ]
+    },
+    {
+      "unique-id": "claude-config",
+      "node-type": "database",
+      "name": "Claude agents, skills and settings",
+      "description": "~/.claude and <cwd>/.claude.",
+      "metadata": [
+        {
+          "access": "read-only"
+        }
+      ]
+    },
+    {
+      "unique-id": "claude-runtime",
+      "node-type": "system",
+      "name": "Claude Code runtime (SDK-spawned)",
+      "description": "Claude Code processes started by the Agent SDK for web-held and job sessions.",
+      "metadata": [
+        {
+          "sdk": "claude-agent-sdk"
+        }
+      ]
+    },
+    {
+      "unique-id": "anthropic-api",
+      "node-type": "system",
+      "name": "Claude model service",
+      "description": "Cloud service that runs the models. Prompts and context leave the machine.",
+      "metadata": [
+        {
+          "owner": "external"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "unique-id": "user-uses-spa",
+      "description": "Uses the web UI",
+      "relationship-type": {
+        "interacts": {
+          "actor": "user",
+          "nodes": [
+            "spa"
+          ]
+        }
+      }
+    },
+    {
+      "unique-id": "user-uses-terminal",
+      "description": "Runs and resumes sessions in a terminal",
+      "relationship-type": {
+        "interacts": {
+          "actor": "user",
+          "nodes": [
+            "terminal-cli"
+          ]
+        }
+      }
+    },
+    {
+      "unique-id": "spa-to-backend",
+      "description": "REST/JSON calls and an SSE stream for live session events and permission requests",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "spa"
+          },
+          "destination": {
+            "node": "backend",
+            "interfaces": [
+              "backend-host-port"
+            ]
+          }
+        }
+      },
+      "protocol": "HTTP"
+    },
+    {
+      "unique-id": "backend-uses-app-data",
+      "description": "Reads config and prompts per request; writes pins and job caches",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "backend"
+          },
+          "destination": {
+            "node": "app-data"
+          }
+        }
+      },
+      "metadata": [
+        {
+          "access": "filesystem, read-write"
+        }
+      ]
+    },
+    {
+      "unique-id": "backend-contains-job-runner",
+      "description": "Adapters and job runner run inside the backend process",
+      "relationship-type": {
+        "composed-of": {
+          "container": "backend",
+          "nodes": [
+            "job-runner",
+            "copilot-adapter",
+            "claude-adapter"
+          ]
+        }
+      }
+    },
+    {
+      "unique-id": "job-runner-writes-cache",
+      "description": "Writes data/cache/<job>.json",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "job-runner"
+          },
+          "destination": {
+            "node": "app-data"
+          }
+        }
+      },
+      "metadata": [
+        {
+          "access": "filesystem, read-write"
+        }
+      ]
+    },
+    {
+      "unique-id": "runtime-calls-mcp",
+      "description": "Web-held sessions load the user's MCP servers (config discovery) under the web permission handler; job sessions may call only allow-listed tools",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "copilot-runtime"
+          },
+          "destination": {
+            "node": "mcp-server"
+          }
+        }
+      },
+      "metadata": [
+        {
+          "protocol-note": "MCP"
+        }
+      ]
+    },
+    {
+      "unique-id": "runtime-writes-state",
+      "description": "The runtime appends events.jsonl and holds an inuse.<pid>.lock for each attached session",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "copilot-runtime"
+          },
+          "destination": {
+            "node": "session-state"
+          }
+        }
+      },
+      "metadata": [
+        {
+          "access": "filesystem, read-write"
+        }
+      ]
+    },
+    {
+      "unique-id": "terminal-writes-state",
+      "description": "A terminal CLI appends events.jsonl and holds its own lock; the backend session watcher drops the web attachment when it sees a foreign live lock",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "terminal-cli"
+          },
+          "destination": {
+            "node": "session-state"
+          }
+        }
+      },
+      "metadata": [
+        {
+          "access": "filesystem, read-write"
+        }
+      ]
+    },
+    {
+      "unique-id": "terminal-writes-store",
+      "description": "The CLI maintains the SQLite session store",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "terminal-cli"
+          },
+          "destination": {
+            "node": "session-store"
+          }
+        }
+      },
+      "metadata": [
+        {
+          "access": "SQLite, read-write"
+        }
+      ]
+    },
+    {
+      "unique-id": "launcher-starts-backend",
+      "description": "Starts and restarts the backend at logon",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "launcher"
+          },
+          "destination": {
+            "node": "backend"
+          }
+        }
+      },
+      "metadata": [
+        {
+          "mechanism": "process start"
+        }
+      ]
+    },
+    {
+      "unique-id": "runtime-calls-model",
+      "description": "Sends prompts and context for web-held and job sessions; receives model responses",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "copilot-runtime"
+          },
+          "destination": {
+            "node": "model-service"
+          }
+        }
+      },
+      "metadata": [
+        {
+          "data": "leaves the machine"
+        }
+      ]
+    },
+    {
+      "unique-id": "runtime-writes-store",
+      "description": "Records web-held sessions in the SQLite session store",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "copilot-runtime"
+          },
+          "destination": {
+            "node": "session-store"
+          }
+        }
+      },
+      "metadata": [
+        {
+          "status": "assumed, verify against a real web-held session"
+        }
+      ]
+    },
+    {
+      "unique-id": "copilot-reads-store",
+      "description": "Reads sessions and search text",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "copilot-adapter"
+          },
+          "destination": {
+            "node": "session-store"
+          }
+        }
+      },
+      "metadata": [
+        {
+          "access": "read-only"
+        }
+      ]
+    },
+    {
+      "unique-id": "copilot-reads-state",
+      "description": "Parses threads; checks lock pids for ownership",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "copilot-adapter"
+          },
+          "destination": {
+            "node": "session-state"
+          }
+        }
+      },
+      "metadata": [
+        {
+          "access": "read-only"
+        }
+      ]
+    },
+    {
+      "unique-id": "copilot-controls-runtime",
+      "description": "Create, resume, send, abort, release through the Copilot SDK",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "copilot-adapter"
+          },
+          "destination": {
+            "node": "copilot-runtime"
+          }
+        }
+      },
+      "metadata": [
+        {
+          "transport": "stdio"
+        }
+      ]
+    },
+    {
+      "unique-id": "copilot-reads-customizations",
+      "description": "Reads agent and prompt files",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "copilot-adapter"
+          },
+          "destination": {
+            "node": "customization-files"
+          }
+        }
+      },
+      "metadata": [
+        {
+          "access": "read-only"
+        }
+      ]
+    },
+    {
+      "unique-id": "claude-reads-transcripts",
+      "description": "Lists sessions and reads messages through the Agent SDK and subagent files",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "claude-adapter"
+          },
+          "destination": {
+            "node": "claude-transcripts"
+          }
+        }
+      },
+      "metadata": [
+        {
+          "access": "read-only"
+        }
+      ]
+    },
+    {
+      "unique-id": "claude-reads-status",
+      "description": "Finds live foreign processes holding a session",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "claude-adapter"
+          },
+          "destination": {
+            "node": "claude-status"
+          }
+        }
+      },
+      "metadata": [
+        {
+          "access": "read-only"
+        }
+      ]
+    },
+    {
+      "unique-id": "claude-controls-runtime",
+      "description": "Create, resume, send, interrupt, disconnect through the Agent SDK",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "claude-adapter"
+          },
+          "destination": {
+            "node": "claude-runtime"
+          }
+        }
+      },
+      "metadata": [
+        {
+          "transport": "stdio"
+        }
+      ]
+    },
+    {
+      "unique-id": "claude-reads-config",
+      "description": "Reads agents and skills for the pickers",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "claude-adapter"
+          },
+          "destination": {
+            "node": "claude-config"
+          }
+        }
+      },
+      "metadata": [
+        {
+          "access": "read-only"
+        }
+      ]
+    },
+    {
+      "unique-id": "runtime-calls-mcp-claude",
+      "description": "Web-held sessions use the user's MCP servers; job sessions only allow-listed tools",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "claude-runtime"
+          },
+          "destination": {
+            "node": "mcp-server"
+          }
+        }
+      },
+      "metadata": [
+        {
+          "protocol": "MCP"
+        }
+      ]
+    },
+    {
+      "unique-id": "claude-calls-model",
+      "description": "Sends prompts and context; receives responses",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "claude-runtime"
+          },
+          "destination": {
+            "node": "anthropic-api"
+          }
+        }
+      },
+      "metadata": [
+        {
+          "data": "leaves the machine"
+        }
+      ]
+    },
+    {
+      "unique-id": "claude-runtime-writes-transcripts",
+      "description": "Appends the transcript for web-held sessions (not for job sessions)",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "claude-runtime"
+          },
+          "destination": {
+            "node": "claude-transcripts"
+          }
+        }
+      }
+    },
+    {
+      "unique-id": "claude-runtime-writes-status",
+      "description": "Writes its process status file",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "claude-runtime"
+          },
+          "destination": {
+            "node": "claude-status"
+          }
+        }
+      }
+    },
+    {
+      "unique-id": "claude-terminal-writes-transcripts",
+      "description": "Appends the transcript",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "claude-terminal"
+          },
+          "destination": {
+            "node": "claude-transcripts"
+          }
+        }
+      }
+    },
+    {
+      "unique-id": "claude-terminal-writes-status",
+      "description": "Writes its process status file",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "claude-terminal"
+          },
+          "destination": {
+            "node": "claude-status"
+          }
+        }
+      }
+    },
+    {
+      "unique-id": "backend-uses-index",
+      "description": "Indexer updates it incrementally; list and search read it",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "backend"
+          },
+          "destination": {
+            "node": "search-index"
+          }
+        }
+      },
+      "metadata": [
+        {
+          "access": "read-write"
+        }
+      ]
+    },
+    {
+      "unique-id": "job-runner-uses-copilot",
+      "description": "Runs throwaway sessions for Copilot jobs",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "job-runner"
+          },
+          "destination": {
+            "node": "copilot-adapter"
+          }
+        }
+      }
+    },
+    {
+      "unique-id": "job-runner-uses-claude",
+      "description": "Runs throwaway sessions for Claude jobs",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "job-runner"
+          },
+          "destination": {
+            "node": "claude-adapter"
+          }
+        }
+      }
+    },
+    {
+      "unique-id": "user-uses-claude-terminal",
+      "description": "Runs and resumes Claude Code sessions",
+      "relationship-type": {
+        "interacts": {
+          "actor": "user",
+          "nodes": [
+            "claude-terminal"
+          ]
+        }
+      }
+    }
+  ],
+  "flows": [
+    {
+      "unique-id": "flow-browse-thread",
+      "name": "Browse and search both providers",
+      "description": "The user searches one list and opens a thread from either provider.",
+      "transitions": [
+        {
+          "relationship-unique-id": "user-uses-spa",
+          "sequence-number": 1,
+          "description": "User searches"
+        },
+        {
+          "relationship-unique-id": "spa-to-backend",
+          "sequence-number": 2,
+          "description": "GET /api/sessions?q=..."
+        },
+        {
+          "relationship-unique-id": "backend-uses-index",
+          "sequence-number": 3,
+          "description": "Core queries the app search index"
+        },
+        {
+          "relationship-unique-id": "copilot-reads-state",
+          "sequence-number": 4,
+          "description": "Copilot thread: parse events.jsonl"
+        },
+        {
+          "relationship-unique-id": "claude-reads-transcripts",
+          "sequence-number": 5,
+          "description": "Claude thread: read the transcript"
+        }
+      ]
+    },
+    {
+      "unique-id": "flow-start-and-control-copilot",
+      "name": "Control a Copilot session",
+      "description": "Create or take over, stream, answer cards, release.",
+      "transitions": [
+        {
+          "relationship-unique-id": "spa-to-backend",
+          "sequence-number": 1,
+          "description": "POST create, take-over or send"
+        },
+        {
+          "relationship-unique-id": "copilot-reads-state",
+          "sequence-number": 2,
+          "description": "Refuse if a terminal holds the session"
+        },
+        {
+          "relationship-unique-id": "copilot-controls-runtime",
+          "sequence-number": 3,
+          "description": "Copilot SDK create or resume and send"
+        },
+        {
+          "relationship-unique-id": "runtime-calls-model",
+          "sequence-number": 4,
+          "description": "Runtime calls the model"
+        },
+        {
+          "relationship-unique-id": "runtime-writes-state",
+          "sequence-number": 5,
+          "description": "Events recorded"
+        },
+        {
+          "relationship-unique-id": "runtime-writes-store",
+          "sequence-number": 6,
+          "description": "Session recorded (verify)"
+        }
+      ]
+    },
+    {
+      "unique-id": "flow-start-and-control-claude",
+      "name": "Control a Claude session",
+      "description": "Create or take over, stream, answer cards, release.",
+      "transitions": [
+        {
+          "relationship-unique-id": "spa-to-backend",
+          "sequence-number": 1,
+          "description": "POST create, take-over or send"
+        },
+        {
+          "relationship-unique-id": "claude-reads-status",
+          "sequence-number": 2,
+          "description": "Refuse if a terminal or IDE holds the session"
+        },
+        {
+          "relationship-unique-id": "claude-controls-runtime",
+          "sequence-number": 3,
+          "description": "ClaudeSDKClient create or resume and query"
+        },
+        {
+          "relationship-unique-id": "claude-calls-model",
+          "sequence-number": 4,
+          "description": "Runtime calls the model"
+        },
+        {
+          "relationship-unique-id": "claude-runtime-writes-transcripts",
+          "sequence-number": 5,
+          "description": "Transcript recorded"
+        }
+      ]
+    },
+    {
+      "unique-id": "flow-job-refresh",
+      "name": "Agent job refresh",
+      "description": "Read-only agent sessions on the provider named in the job config.",
+      "transitions": [
+        {
+          "relationship-unique-id": "job-runner-uses-copilot",
+          "sequence-number": 1,
+          "description": "Copilot job: run shards"
+        },
+        {
+          "relationship-unique-id": "job-runner-uses-claude",
+          "sequence-number": 2,
+          "description": "Claude job: run shards"
+        },
+        {
+          "relationship-unique-id": "runtime-calls-model",
+          "sequence-number": 3,
+          "description": "Copilot job agent runs on its model"
+        },
+        {
+          "relationship-unique-id": "claude-calls-model",
+          "sequence-number": 4,
+          "description": "Claude job agent runs on its model"
+        },
+        {
+          "relationship-unique-id": "runtime-calls-mcp",
+          "sequence-number": 5,
+          "description": "Copilot agent calls allow-listed tools"
+        },
+        {
+          "relationship-unique-id": "runtime-calls-mcp-claude",
+          "sequence-number": 6,
+          "description": "Claude agent calls allow-listed tools"
+        },
+        {
+          "relationship-unique-id": "job-runner-writes-cache",
+          "sequence-number": 7,
+          "description": "Merge and write the cache"
+        },
+        {
+          "relationship-unique-id": "spa-to-backend",
+          "sequence-number": 8,
+          "description": "UI reads grouped items"
+        }
+      ]
+    }
+  ]
+}

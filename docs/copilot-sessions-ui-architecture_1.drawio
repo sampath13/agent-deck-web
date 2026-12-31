@@ -1,0 +1,1678 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net">
+  <diagram id="arch" name="Architecture">
+    <mxGraphModel grid="1" gridSize="10" page="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="&lt;b&gt;Agent Sessions UI: architecture&lt;/b&gt;" style="text;html=1;fontSize=20;align=left;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="20" y="-70" width="700" height="30" />
+        </mxCell>
+        <UserObject id="user" label="&lt;b&gt;Developer&lt;/b&gt;" tooltip="The single local user. Works in a browser and in terminals running Copilot CLI or Claude Code.">
+          <mxCell style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="20" y="520" width="40" height="80" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="backend" label="&lt;b&gt;FastAPI backend&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;core: API, indexer, permissions, pins&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;127.0.0.1:8770, Host check on all routes&lt;/font&gt;" tooltip="Python FastAPI app: a provider-neutral core (API, search indexer, permission policy, pins) plus one adapter per provider.&#10;&#10;local-only-access: Loopback bind. Required: Host must be localhost or 127.0.0.1 on every route, including the read API and static files (blocks DNS rebinding). Guards on /api/control: Origin (when present) must have a loopback hostname, and every non-GET request must carry the X-Requested-With: copilot-ui header.&#10;&#10;human-in-the-loop-permissions: One policy in the core decides auto or ask; Allow all is applied by the app, not the runtime. Ask-list matches (git push, git reset --hard, .env writes, appsettings.Production.json) always show a card. Copilot enforces this in the permission handler, which also always asks for sandbox-bypass or managed-approval requests; Claude uses a PreToolUse hook plus can_use_tool.">
+          <mxCell style="swimlane;startSize=60;rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontStyle=0;collapsible=0;container=1;swimlaneLine=0;swimlaneFillColor=#f4faf3;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="420" y="300" width="340" height="520" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="spa" label="&lt;b&gt;React SPA&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;provider chip and filter&lt;/font&gt;" tooltip="React 18 + TypeScript + Vite single page app: session list, thread view, composer and permission cards, new-session dialog, and a job-results screen. Hash routing. UI state in localStorage (theme, panel open/closed, panel width, filters, expanded groups). Sessions carry a provider chip; controls follow the provider's capabilities.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="520" width="180" height="80" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="launcher" label="&lt;b&gt;Always-on launcher&lt;/b&gt;" tooltip="Windows scheduled task CopilotSessionsUI runs pythonw.exe scripts/serve.py at logon (windowless, UTF-8 log, restart 3 times at 1 minute). Mac equivalent: a LaunchAgent with RunAtLoad and KeepAlive.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="290" width="180" height="60" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="search-index" label="&lt;b&gt;Search index&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;data/index.db (FTS5)&lt;/font&gt;" tooltip="data/index.db (SQLite FTS5): session metadata and text from both providers. Rebuildable.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="390" width="180" height="80" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="app-data" label="&lt;b&gt;App data and config&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;pins, cache, jobs&lt;/font&gt;" tooltip="data/pins.json, data/cache/&lt;job&gt;.json (raw job results), data/jobs/ (working folder of job sessions, hidden from the session list), config/&lt;job&gt;.json and prompt files (all job behavior), backend/ask-rules.json, config/providers.json, logs/server.log.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="660" width="180" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="terminal-cli" label="&lt;b&gt;Copilot CLI&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;terminal&lt;/font&gt;" tooltip="Interactive Copilot CLI processes. Own a session while it is open; write events.jsonl and inuse.&lt;pid&gt;.lock in the session folder.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="60" width="180" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="session-store" label="&lt;b&gt;Copilot session store&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;session-store.db&lt;/font&gt;" tooltip="~/.copilot/session-store.db (SQLite, opened read-only): sessions, turns, checkpoints, session_files, session_refs, FTS5 search_index, assistant_usage_events.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="420" y="60" width="200" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="session-state" label="&lt;b&gt;Copilot session state&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;events.jsonl, lock files&lt;/font&gt;" tooltip="~/.copilot/session-state/&lt;id&gt;/ with events.jsonl (append-only event log), workspace.yaml, and inuse.&lt;pid&gt;.lock files used to detect live sessions.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="690" y="60" width="200" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="customization-files" label="&lt;b&gt;Copilot agents, prompts&lt;/b&gt;" tooltip="~/.copilot/agents, ~/.copilot/prompts, &lt;cwd&gt;/.github/agents and &lt;cwd&gt;/.github/prompts, listed for the pickers.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="1340" y="60" width="220" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-runtime" label="&lt;b&gt;Copilot runtime&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;SDK-spawned&lt;/font&gt;" tooltip="copilot executable started by the Copilot SDK over stdio (COPILOT_SDK_DEFAULT_CONNECTION=stdio, RuntimeConnection.for_spawned_stdio(find_cli())). One runtime process hosts every web-held Copilot session and every Copilot job session. Writes its own inuse lock and events.jsonl.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="980" y="390" width="220" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="model-service" label="&lt;b&gt;Copilot model service&lt;/b&gt;" tooltip="Cloud service that runs the models. Prompts and the context the runtime includes (which can contain file contents and tool results) leave the machine.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="1340" y="390" width="220" height="70" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="mcp-server" label="&lt;b&gt;MCP servers&lt;/b&gt;" tooltip="MCP servers the user is already signed in to, loaded through the runtime's config discovery into web-held and job sessions. Job configs name the tools a job may call.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="1340" y="515" width="220" height="80" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-runtime" label="&lt;b&gt;Claude Code runtime&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;SDK-spawned&lt;/font&gt;" tooltip="Claude Code processes started by the Agent SDK for web-held and job sessions.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="980" y="640" width="220" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="anthropic-api" label="&lt;b&gt;Claude model service&lt;/b&gt;" tooltip="Cloud service that runs the models. Prompts and context leave the machine.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="1340" y="650" width="220" height="70" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-terminal" label="&lt;b&gt;Claude Code&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;terminal or IDE&lt;/font&gt;" tooltip="Interactive Claude Code processes. A session they hold is read-only in the web UI.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="960" width="180" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-transcripts" label="&lt;b&gt;Claude transcripts&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;~/.claude/projects&lt;/font&gt;" tooltip="~/.claude/projects/&lt;encoded-cwd&gt;/&lt;session-id&gt;.jsonl, plus subagent files.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="420" y="960" width="200" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-status" label="&lt;b&gt;Claude process status&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;~/.claude/sessions&lt;/font&gt;" tooltip="~/.claude/sessions/&lt;pid&gt;.json. Undocumented format, isolated in one module.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="690" y="960" width="200" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-config" label="&lt;b&gt;Claude agents, skills, settings&lt;/b&gt;" tooltip="~/.claude and &lt;cwd&gt;/.claude.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="1340" y="960" width="220" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-adapter" label="&lt;b&gt;Copilot adapter&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;Copilot SDK + CLI files&lt;/font&gt;" tooltip="SessionProvider implementation for Copilot: reads the CLI files, controls sessions through the Copilot SDK.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="backend">
+            <mxGeometry as="geometry" x="30" y="90" width="280" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="job-runner" label="&lt;b&gt;Agent job runner&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;read-only agents, provider per job&lt;/font&gt;" tooltip="Generic, config-driven job runner inside the backend. Per refresh: shards run as separate throwaway agent sessions in parallel (max_parallel), enrich passes are merged by key, results are cached raw and grouped on read. A scheduler re-runs jobs older than refresh_minutes. Single-flight; retries after 5 minutes on failure. Each job config names its provider.&#10;&#10;read-only-agent: Only MCP tools on the job's allow list run; shell, files and other tools are rejected. Copilot: job permission handler, sessions deleted after each run. Claude: PreToolUse hook, transcripts not saved. Job sessions never appear in the session list.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="backend">
+            <mxGeometry as="geometry" x="30" y="215" width="280" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-adapter" label="&lt;b&gt;Claude adapter&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;Agent SDK + transcripts&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;PreToolUse hook&lt;/font&gt;" tooltip="SessionProvider implementation for Claude Code: reads transcripts, controls sessions through the Claude Agent SDK, enforces protected operations with a PreToolUse hook.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="backend">
+            <mxGeometry as="geometry" x="30" y="340" width="280" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="user-uses-spa" label="uses" tooltip="Uses the web UI">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;" edge="1" parent="1" source="user" target="spa">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="user-uses-terminal" label="runs" tooltip="Runs and resumes sessions in a terminal">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;" edge="1" parent="1" source="user" target="terminal-cli">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="40" y="105" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="user-uses-claude-terminal" label="runs" tooltip="Runs and resumes Claude Code sessions">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;" edge="1" parent="1" source="user" target="claude-terminal">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="40" y="1005" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="spa-to-backend" label="HTTP + SSE" tooltip="REST/JSON calls and an SSE stream for live session events and permission requests">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;" edge="1" parent="1" source="spa" target="backend">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="launcher-starts-backend" label="starts" tooltip="Starts and restarts the backend at logon">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.0385;entryDx=0;entryDy=0;" edge="1" parent="1" source="launcher" target="backend">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="backend-uses-index" label="index, search" tooltip="Indexer updates it incrementally; list and search read it">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.0000;exitY=0.2500;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.5000;entryDx=0;entryDy=0;" edge="1" parent="1" source="backend" target="search-index">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="backend-uses-app-data" label="config, pins" tooltip="Reads config and prompts per request; writes pins and job caches">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.0000;exitY=0.8269;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.7778;entryDx=0;entryDy=0;" edge="1" parent="1" source="backend" target="app-data">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="job-runner-writes-cache" label="job cache" tooltip="Writes data/cache/&lt;job&gt;.json">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.0000;exitY=0.8333;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.2222;entryDx=0;entryDy=0;" edge="1" parent="1" source="job-runner" target="app-data">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="380" y="590" />
+                <mxPoint x="380" y="680" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="job-runner-uses-copilot" label="jobs" tooltip="Runs throwaway sessions for Copilot jobs">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="job-runner" target="copilot-adapter">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="job-runner-uses-claude" label="jobs" tooltip="Runs throwaway sessions for Claude jobs">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="job-runner" target="claude-adapter">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-reads-store" label="read" tooltip="Reads sessions and search text">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.2500;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="copilot-adapter" target="session-store">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-reads-state" label="read, ownership" tooltip="Parses threads; checks lock pids for ownership">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.9500;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.1300;entryY=1.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="copilot-adapter" target="session-state">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-controls-runtime" label="SDK control" tooltip="Create, resume, send, abort, release through the Copilot SDK">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.6667;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.6667;entryDx=0;entryDy=0;" edge="1" parent="1" source="copilot-adapter" target="copilot-runtime">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-reads-customizations" label="read" tooltip="Reads agent and prompt files">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.1667;exitDx=0;exitDy=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="copilot-adapter" target="customization-files">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="930" y="405" />
+                <mxPoint x="930" y="250" />
+                <mxPoint x="1450" y="250" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="runtime-calls-model" label="prompts" tooltip="Sends prompts and context for web-held and job sessions; receives model responses">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.3889;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;" edge="1" parent="1" source="copilot-runtime" target="model-service">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="runtime-writes-state" label="write" tooltip="The runtime appends events.jsonl and holds an inuse.&lt;pid&gt;.lock for each attached session">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.0909;exitY=0.0000;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.6667;entryDx=0;entryDy=0;" edge="1" parent="1" source="copilot-runtime" target="session-state">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1000" y="120" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="runtime-writes-store" label="write (verify)" tooltip="Records web-held sessions in the SQLite session store">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.3182;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.7000;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="copilot-runtime" target="session-store">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1050" y="30" />
+                <mxPoint x="560" y="30" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="terminal-writes-store" label="write" tooltip="The CLI maintains the SQLite session store">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;" edge="1" parent="1" source="terminal-cli" target="session-store">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="terminal-writes-state" label="write" tooltip="A terminal CLI appends events.jsonl and holds its own lock; the backend session watcher drops the web attachment when it sees a foreign live lock">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="terminal-cli" target="session-state">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="220" y="0" />
+                <mxPoint x="790" y="0" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="runtime-calls-mcp" label="MCP" tooltip="Web-held sessions load the user's MCP servers (config discovery) under the web permission handler; job sessions may call only allow-listed tools">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.7727;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.3125;entryDx=0;entryDy=0;" edge="1" parent="1" source="copilot-runtime" target="mcp-server">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1150" y="540" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="runtime-calls-mcp-claude" label="MCP" tooltip="Web-held sessions use the user's MCP servers; job sessions only allow-listed tools">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.7727;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.6875;entryDx=0;entryDy=0;" edge="1" parent="1" source="claude-runtime" target="mcp-server">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1150" y="570" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-controls-runtime" label="SDK control + hook" tooltip="Create, resume, send, interrupt, disconnect through the Agent SDK">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;" edge="1" parent="1" source="claude-adapter" target="claude-runtime">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-calls-model" label="prompts" tooltip="Sends prompts and context; receives responses">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;" edge="1" parent="1" source="claude-runtime" target="anthropic-api">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-reads-transcripts" label="read" tooltip="Lists sessions and reads messages through the Agent SDK and subagent files">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.2500;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="claude-adapter" target="claude-transcripts">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-reads-status" label="ownership" tooltip="Finds live foreign processes holding a session">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.9500;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.1300;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="claude-adapter" target="claude-status">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-reads-config" label="read" tooltip="Reads agents and skills for the pickers">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.8333;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="claude-adapter" target="claude-config">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="930" y="715" />
+                <mxPoint x="930" y="880" />
+                <mxPoint x="1450" y="880" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-runtime-writes-status" label="write" tooltip="Writes its process status file">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.0909;exitY=1.0000;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.5000;entryDx=0;entryDy=0;" edge="1" parent="1" source="claude-runtime" target="claude-status">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1000" y="1005" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-runtime-writes-transcripts" label="write" tooltip="Appends the transcript for web-held sessions (not for job sessions)">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.3182;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.7000;entryY=1.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="claude-runtime" target="claude-transcripts">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1050" y="1090" />
+                <mxPoint x="560" y="1090" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-terminal-writes-transcripts" label="write" tooltip="Appends the transcript">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;" edge="1" parent="1" source="claude-terminal" target="claude-transcripts">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-terminal-writes-status" label="write" tooltip="Writes its process status file">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="claude-terminal" target="claude-status">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="220" y="1120" />
+                <mxPoint x="790" y="1120" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <mxCell id="notes" value="&lt;b&gt;Key&lt;/b&gt;: blue = Copilot · orange = Claude · green = this app, shared · grey dashed = external&lt;br&gt;A session open in a terminal or IDE is read-only in the web UI. Hover for descriptions." style="whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#ffffff;strokeColor=#999999;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="130" y="1150" width="760" height="60" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="flow-browse-thread" name="Browse and search both providers">
+    <mxGraphModel grid="1" gridSize="10" page="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="&lt;b&gt;Browse and search both providers&lt;/b&gt;" style="text;html=1;fontSize=20;align=left;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="20" y="-70" width="700" height="30" />
+        </mxCell>
+        <UserObject id="user" label="&lt;b&gt;Developer&lt;/b&gt;" tooltip="The single local user. Works in a browser and in terminals running Copilot CLI or Claude Code.">
+          <mxCell style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="20" y="520" width="40" height="80" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="backend" label="&lt;b&gt;FastAPI backend&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;core: API, indexer, permissions, pins&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;127.0.0.1:8770, Host check on all routes&lt;/font&gt;" tooltip="Python FastAPI app: a provider-neutral core (API, search indexer, permission policy, pins) plus one adapter per provider.&#10;&#10;local-only-access: Loopback bind. Required: Host must be localhost or 127.0.0.1 on every route, including the read API and static files (blocks DNS rebinding). Guards on /api/control: Origin (when present) must have a loopback hostname, and every non-GET request must carry the X-Requested-With: copilot-ui header.&#10;&#10;human-in-the-loop-permissions: One policy in the core decides auto or ask; Allow all is applied by the app, not the runtime. Ask-list matches (git push, git reset --hard, .env writes, appsettings.Production.json) always show a card. Copilot enforces this in the permission handler, which also always asks for sandbox-bypass or managed-approval requests; Claude uses a PreToolUse hook plus can_use_tool.">
+          <mxCell style="swimlane;startSize=60;rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontStyle=0;collapsible=0;container=1;swimlaneLine=0;swimlaneFillColor=#f4faf3;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="420" y="300" width="340" height="520" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="spa" label="&lt;b&gt;React SPA&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;provider chip and filter&lt;/font&gt;" tooltip="React 18 + TypeScript + Vite single page app: session list, thread view, composer and permission cards, new-session dialog, and a job-results screen. Hash routing. UI state in localStorage (theme, panel open/closed, panel width, filters, expanded groups). Sessions carry a provider chip; controls follow the provider's capabilities.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="520" width="180" height="80" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="launcher" label="&lt;b&gt;Always-on launcher&lt;/b&gt;" tooltip="Windows scheduled task CopilotSessionsUI runs pythonw.exe scripts/serve.py at logon (windowless, UTF-8 log, restart 3 times at 1 minute). Mac equivalent: a LaunchAgent with RunAtLoad and KeepAlive.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="290" width="180" height="60" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="search-index" label="&lt;b&gt;Search index&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;data/index.db (FTS5)&lt;/font&gt;" tooltip="data/index.db (SQLite FTS5): session metadata and text from both providers. Rebuildable.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="390" width="180" height="80" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="app-data" label="&lt;b&gt;App data and config&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;pins, cache, jobs&lt;/font&gt;" tooltip="data/pins.json, data/cache/&lt;job&gt;.json (raw job results), data/jobs/ (working folder of job sessions, hidden from the session list), config/&lt;job&gt;.json and prompt files (all job behavior), backend/ask-rules.json, config/providers.json, logs/server.log.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="660" width="180" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="terminal-cli" label="&lt;b&gt;Copilot CLI&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;terminal&lt;/font&gt;" tooltip="Interactive Copilot CLI processes. Own a session while it is open; write events.jsonl and inuse.&lt;pid&gt;.lock in the session folder.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="60" width="180" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="session-store" label="&lt;b&gt;Copilot session store&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;session-store.db&lt;/font&gt;" tooltip="~/.copilot/session-store.db (SQLite, opened read-only): sessions, turns, checkpoints, session_files, session_refs, FTS5 search_index, assistant_usage_events.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="420" y="60" width="200" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="session-state" label="&lt;b&gt;Copilot session state&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;events.jsonl, lock files&lt;/font&gt;" tooltip="~/.copilot/session-state/&lt;id&gt;/ with events.jsonl (append-only event log), workspace.yaml, and inuse.&lt;pid&gt;.lock files used to detect live sessions.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="690" y="60" width="200" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="customization-files" label="&lt;b&gt;Copilot agents, prompts&lt;/b&gt;" tooltip="~/.copilot/agents, ~/.copilot/prompts, &lt;cwd&gt;/.github/agents and &lt;cwd&gt;/.github/prompts, listed for the pickers.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="1340" y="60" width="220" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-runtime" label="&lt;b&gt;Copilot runtime&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;SDK-spawned&lt;/font&gt;" tooltip="copilot executable started by the Copilot SDK over stdio (COPILOT_SDK_DEFAULT_CONNECTION=stdio, RuntimeConnection.for_spawned_stdio(find_cli())). One runtime process hosts every web-held Copilot session and every Copilot job session. Writes its own inuse lock and events.jsonl.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="980" y="390" width="220" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="model-service" label="&lt;b&gt;Copilot model service&lt;/b&gt;" tooltip="Cloud service that runs the models. Prompts and the context the runtime includes (which can contain file contents and tool results) leave the machine.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="1340" y="390" width="220" height="70" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="mcp-server" label="&lt;b&gt;MCP servers&lt;/b&gt;" tooltip="MCP servers the user is already signed in to, loaded through the runtime's config discovery into web-held and job sessions. Job configs name the tools a job may call.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="1340" y="515" width="220" height="80" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-runtime" label="&lt;b&gt;Claude Code runtime&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;SDK-spawned&lt;/font&gt;" tooltip="Claude Code processes started by the Agent SDK for web-held and job sessions.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="980" y="640" width="220" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="anthropic-api" label="&lt;b&gt;Claude model service&lt;/b&gt;" tooltip="Cloud service that runs the models. Prompts and context leave the machine.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="1340" y="650" width="220" height="70" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-terminal" label="&lt;b&gt;Claude Code&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;terminal or IDE&lt;/font&gt;" tooltip="Interactive Claude Code processes. A session they hold is read-only in the web UI.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="960" width="180" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-transcripts" label="&lt;b&gt;Claude transcripts&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;~/.claude/projects&lt;/font&gt;" tooltip="~/.claude/projects/&lt;encoded-cwd&gt;/&lt;session-id&gt;.jsonl, plus subagent files.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="420" y="960" width="200" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-status" label="&lt;b&gt;Claude process status&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;~/.claude/sessions&lt;/font&gt;" tooltip="~/.claude/sessions/&lt;pid&gt;.json. Undocumented format, isolated in one module.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="690" y="960" width="200" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-config" label="&lt;b&gt;Claude agents, skills, settings&lt;/b&gt;" tooltip="~/.claude and &lt;cwd&gt;/.claude.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="1340" y="960" width="220" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-adapter" label="&lt;b&gt;Copilot adapter&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;Copilot SDK + CLI files&lt;/font&gt;" tooltip="SessionProvider implementation for Copilot: reads the CLI files, controls sessions through the Copilot SDK.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="backend">
+            <mxGeometry as="geometry" x="30" y="90" width="280" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="job-runner" label="&lt;b&gt;Agent job runner&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;read-only agents, provider per job&lt;/font&gt;" tooltip="Generic, config-driven job runner inside the backend. Per refresh: shards run as separate throwaway agent sessions in parallel (max_parallel), enrich passes are merged by key, results are cached raw and grouped on read. A scheduler re-runs jobs older than refresh_minutes. Single-flight; retries after 5 minutes on failure. Each job config names its provider.&#10;&#10;read-only-agent: Only MCP tools on the job's allow list run; shell, files and other tools are rejected. Copilot: job permission handler, sessions deleted after each run. Claude: PreToolUse hook, transcripts not saved. Job sessions never appear in the session list.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;opacity=30;textOpacity=40;" vertex="1" parent="backend">
+            <mxGeometry as="geometry" x="30" y="215" width="280" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-adapter" label="&lt;b&gt;Claude adapter&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;Agent SDK + transcripts&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;PreToolUse hook&lt;/font&gt;" tooltip="SessionProvider implementation for Claude Code: reads transcripts, controls sessions through the Claude Agent SDK, enforces protected operations with a PreToolUse hook.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="backend">
+            <mxGeometry as="geometry" x="30" y="340" width="280" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="user-uses-spa" label="&lt;b&gt;1.&lt;/b&gt; uses" tooltip="Uses the web UI">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#d9480f;strokeWidth=3;fontColor=#d9480f;" edge="1" parent="1" source="user" target="spa">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="user-uses-terminal" label="" tooltip="Runs and resumes sessions in a terminal">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="user" target="terminal-cli">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="40" y="105" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="user-uses-claude-terminal" label="" tooltip="Runs and resumes Claude Code sessions">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="user" target="claude-terminal">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="40" y="1005" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="spa-to-backend" label="&lt;b&gt;2.&lt;/b&gt; HTTP + SSE" tooltip="REST/JSON calls and an SSE stream for live session events and permission requests">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#d9480f;strokeWidth=3;fontColor=#d9480f;" edge="1" parent="1" source="spa" target="backend">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="launcher-starts-backend" label="" tooltip="Starts and restarts the backend at logon">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.0385;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="launcher" target="backend">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="backend-uses-index" label="&lt;b&gt;3.&lt;/b&gt; index, search" tooltip="Indexer updates it incrementally; list and search read it">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.0000;exitY=0.2500;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#d9480f;strokeWidth=3;fontColor=#d9480f;" edge="1" parent="1" source="backend" target="search-index">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="backend-uses-app-data" label="" tooltip="Reads config and prompts per request; writes pins and job caches">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.0000;exitY=0.8269;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.7778;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="backend" target="app-data">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="job-runner-writes-cache" label="" tooltip="Writes data/cache/&lt;job&gt;.json">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.0000;exitY=0.8333;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.2222;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="job-runner" target="app-data">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="380" y="590" />
+                <mxPoint x="380" y="680" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="job-runner-uses-copilot" label="" tooltip="Runs throwaway sessions for Copilot jobs">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="job-runner" target="copilot-adapter">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="job-runner-uses-claude" label="" tooltip="Runs throwaway sessions for Claude jobs">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="job-runner" target="claude-adapter">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-reads-store" label="" tooltip="Reads sessions and search text">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.2500;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="copilot-adapter" target="session-store">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-reads-state" label="&lt;b&gt;4.&lt;/b&gt; read, ownership" tooltip="Parses threads; checks lock pids for ownership">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.9500;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.1300;entryY=1.0000;entryDx=0;entryDy=0;strokeColor=#d9480f;strokeWidth=3;fontColor=#d9480f;" edge="1" parent="1" source="copilot-adapter" target="session-state">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-controls-runtime" label="" tooltip="Create, resume, send, abort, release through the Copilot SDK">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.6667;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.6667;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="copilot-adapter" target="copilot-runtime">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-reads-customizations" label="" tooltip="Reads agent and prompt files">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.1667;exitDx=0;exitDy=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="copilot-adapter" target="customization-files">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="930" y="405" />
+                <mxPoint x="930" y="250" />
+                <mxPoint x="1450" y="250" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="runtime-calls-model" label="" tooltip="Sends prompts and context for web-held and job sessions; receives model responses">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.3889;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="copilot-runtime" target="model-service">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="runtime-writes-state" label="" tooltip="The runtime appends events.jsonl and holds an inuse.&lt;pid&gt;.lock for each attached session">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.0909;exitY=0.0000;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.6667;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="copilot-runtime" target="session-state">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1000" y="120" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="runtime-writes-store" label="" tooltip="Records web-held sessions in the SQLite session store">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.3182;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.7000;entryY=0.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="copilot-runtime" target="session-store">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1050" y="30" />
+                <mxPoint x="560" y="30" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="terminal-writes-store" label="" tooltip="The CLI maintains the SQLite session store">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="terminal-cli" target="session-store">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="terminal-writes-state" label="" tooltip="A terminal CLI appends events.jsonl and holds its own lock; the backend session watcher drops the web attachment when it sees a foreign live lock">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="terminal-cli" target="session-state">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="220" y="0" />
+                <mxPoint x="790" y="0" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="runtime-calls-mcp" label="" tooltip="Web-held sessions load the user's MCP servers (config discovery) under the web permission handler; job sessions may call only allow-listed tools">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.7727;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.3125;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="copilot-runtime" target="mcp-server">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1150" y="540" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="runtime-calls-mcp-claude" label="" tooltip="Web-held sessions use the user's MCP servers; job sessions only allow-listed tools">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.7727;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.6875;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-runtime" target="mcp-server">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1150" y="570" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-controls-runtime" label="" tooltip="Create, resume, send, interrupt, disconnect through the Agent SDK">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-adapter" target="claude-runtime">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-calls-model" label="" tooltip="Sends prompts and context; receives responses">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-runtime" target="anthropic-api">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-reads-transcripts" label="&lt;b&gt;5.&lt;/b&gt; read" tooltip="Lists sessions and reads messages through the Agent SDK and subagent files">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.2500;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;strokeColor=#d9480f;strokeWidth=3;fontColor=#d9480f;" edge="1" parent="1" source="claude-adapter" target="claude-transcripts">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-reads-status" label="" tooltip="Finds live foreign processes holding a session">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.9500;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.1300;entryY=0.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-adapter" target="claude-status">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-reads-config" label="" tooltip="Reads agents and skills for the pickers">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.8333;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-adapter" target="claude-config">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="930" y="715" />
+                <mxPoint x="930" y="880" />
+                <mxPoint x="1450" y="880" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-runtime-writes-status" label="" tooltip="Writes its process status file">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.0909;exitY=1.0000;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-runtime" target="claude-status">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1000" y="1005" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-runtime-writes-transcripts" label="" tooltip="Appends the transcript for web-held sessions (not for job sessions)">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.3182;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.7000;entryY=1.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-runtime" target="claude-transcripts">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1050" y="1090" />
+                <mxPoint x="560" y="1090" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-terminal-writes-transcripts" label="" tooltip="Appends the transcript">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-terminal" target="claude-transcripts">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-terminal-writes-status" label="" tooltip="Writes its process status file">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-terminal" target="claude-status">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="220" y="1120" />
+                <mxPoint x="790" y="1120" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <mxCell id="notes" value="&lt;b&gt;1.&lt;/b&gt; User searches&lt;br&gt;&lt;b&gt;2.&lt;/b&gt; GET /api/sessions?q=...&lt;br&gt;&lt;b&gt;3.&lt;/b&gt; Core queries the app search index&lt;br&gt;&lt;b&gt;4.&lt;/b&gt; Copilot thread: parse events.jsonl&lt;br&gt;&lt;b&gt;5.&lt;/b&gt; Claude thread: read the transcript" style="whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#ffffff;strokeColor=#999999;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="130" y="1150" width="760" height="130" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="flow-start-and-control-copilot" name="Control a Copilot session">
+    <mxGraphModel grid="1" gridSize="10" page="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="&lt;b&gt;Control a Copilot session&lt;/b&gt;" style="text;html=1;fontSize=20;align=left;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="20" y="-70" width="700" height="30" />
+        </mxCell>
+        <UserObject id="user" label="&lt;b&gt;Developer&lt;/b&gt;" tooltip="The single local user. Works in a browser and in terminals running Copilot CLI or Claude Code.">
+          <mxCell style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="20" y="520" width="40" height="80" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="backend" label="&lt;b&gt;FastAPI backend&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;core: API, indexer, permissions, pins&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;127.0.0.1:8770, Host check on all routes&lt;/font&gt;" tooltip="Python FastAPI app: a provider-neutral core (API, search indexer, permission policy, pins) plus one adapter per provider.&#10;&#10;local-only-access: Loopback bind. Required: Host must be localhost or 127.0.0.1 on every route, including the read API and static files (blocks DNS rebinding). Guards on /api/control: Origin (when present) must have a loopback hostname, and every non-GET request must carry the X-Requested-With: copilot-ui header.&#10;&#10;human-in-the-loop-permissions: One policy in the core decides auto or ask; Allow all is applied by the app, not the runtime. Ask-list matches (git push, git reset --hard, .env writes, appsettings.Production.json) always show a card. Copilot enforces this in the permission handler, which also always asks for sandbox-bypass or managed-approval requests; Claude uses a PreToolUse hook plus can_use_tool.">
+          <mxCell style="swimlane;startSize=60;rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontStyle=0;collapsible=0;container=1;swimlaneLine=0;swimlaneFillColor=#f4faf3;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="420" y="300" width="340" height="520" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="spa" label="&lt;b&gt;React SPA&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;provider chip and filter&lt;/font&gt;" tooltip="React 18 + TypeScript + Vite single page app: session list, thread view, composer and permission cards, new-session dialog, and a job-results screen. Hash routing. UI state in localStorage (theme, panel open/closed, panel width, filters, expanded groups). Sessions carry a provider chip; controls follow the provider's capabilities.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="520" width="180" height="80" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="launcher" label="&lt;b&gt;Always-on launcher&lt;/b&gt;" tooltip="Windows scheduled task CopilotSessionsUI runs pythonw.exe scripts/serve.py at logon (windowless, UTF-8 log, restart 3 times at 1 minute). Mac equivalent: a LaunchAgent with RunAtLoad and KeepAlive.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="290" width="180" height="60" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="search-index" label="&lt;b&gt;Search index&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;data/index.db (FTS5)&lt;/font&gt;" tooltip="data/index.db (SQLite FTS5): session metadata and text from both providers. Rebuildable.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="390" width="180" height="80" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="app-data" label="&lt;b&gt;App data and config&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;pins, cache, jobs&lt;/font&gt;" tooltip="data/pins.json, data/cache/&lt;job&gt;.json (raw job results), data/jobs/ (working folder of job sessions, hidden from the session list), config/&lt;job&gt;.json and prompt files (all job behavior), backend/ask-rules.json, config/providers.json, logs/server.log.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="660" width="180" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="terminal-cli" label="&lt;b&gt;Copilot CLI&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;terminal&lt;/font&gt;" tooltip="Interactive Copilot CLI processes. Own a session while it is open; write events.jsonl and inuse.&lt;pid&gt;.lock in the session folder.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="60" width="180" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="session-store" label="&lt;b&gt;Copilot session store&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;session-store.db&lt;/font&gt;" tooltip="~/.copilot/session-store.db (SQLite, opened read-only): sessions, turns, checkpoints, session_files, session_refs, FTS5 search_index, assistant_usage_events.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="420" y="60" width="200" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="session-state" label="&lt;b&gt;Copilot session state&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;events.jsonl, lock files&lt;/font&gt;" tooltip="~/.copilot/session-state/&lt;id&gt;/ with events.jsonl (append-only event log), workspace.yaml, and inuse.&lt;pid&gt;.lock files used to detect live sessions.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="690" y="60" width="200" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="customization-files" label="&lt;b&gt;Copilot agents, prompts&lt;/b&gt;" tooltip="~/.copilot/agents, ~/.copilot/prompts, &lt;cwd&gt;/.github/agents and &lt;cwd&gt;/.github/prompts, listed for the pickers.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="1340" y="60" width="220" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-runtime" label="&lt;b&gt;Copilot runtime&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;SDK-spawned&lt;/font&gt;" tooltip="copilot executable started by the Copilot SDK over stdio (COPILOT_SDK_DEFAULT_CONNECTION=stdio, RuntimeConnection.for_spawned_stdio(find_cli())). One runtime process hosts every web-held Copilot session and every Copilot job session. Writes its own inuse lock and events.jsonl.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="980" y="390" width="220" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="model-service" label="&lt;b&gt;Copilot model service&lt;/b&gt;" tooltip="Cloud service that runs the models. Prompts and the context the runtime includes (which can contain file contents and tool results) leave the machine.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="1340" y="390" width="220" height="70" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="mcp-server" label="&lt;b&gt;MCP servers&lt;/b&gt;" tooltip="MCP servers the user is already signed in to, loaded through the runtime's config discovery into web-held and job sessions. Job configs name the tools a job may call.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="1340" y="515" width="220" height="80" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-runtime" label="&lt;b&gt;Claude Code runtime&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;SDK-spawned&lt;/font&gt;" tooltip="Claude Code processes started by the Agent SDK for web-held and job sessions.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="980" y="640" width="220" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="anthropic-api" label="&lt;b&gt;Claude model service&lt;/b&gt;" tooltip="Cloud service that runs the models. Prompts and context leave the machine.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="1340" y="650" width="220" height="70" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-terminal" label="&lt;b&gt;Claude Code&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;terminal or IDE&lt;/font&gt;" tooltip="Interactive Claude Code processes. A session they hold is read-only in the web UI.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="960" width="180" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-transcripts" label="&lt;b&gt;Claude transcripts&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;~/.claude/projects&lt;/font&gt;" tooltip="~/.claude/projects/&lt;encoded-cwd&gt;/&lt;session-id&gt;.jsonl, plus subagent files.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="420" y="960" width="200" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-status" label="&lt;b&gt;Claude process status&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;~/.claude/sessions&lt;/font&gt;" tooltip="~/.claude/sessions/&lt;pid&gt;.json. Undocumented format, isolated in one module.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="690" y="960" width="200" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-config" label="&lt;b&gt;Claude agents, skills, settings&lt;/b&gt;" tooltip="~/.claude and &lt;cwd&gt;/.claude.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="1340" y="960" width="220" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-adapter" label="&lt;b&gt;Copilot adapter&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;Copilot SDK + CLI files&lt;/font&gt;" tooltip="SessionProvider implementation for Copilot: reads the CLI files, controls sessions through the Copilot SDK.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="backend">
+            <mxGeometry as="geometry" x="30" y="90" width="280" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="job-runner" label="&lt;b&gt;Agent job runner&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;read-only agents, provider per job&lt;/font&gt;" tooltip="Generic, config-driven job runner inside the backend. Per refresh: shards run as separate throwaway agent sessions in parallel (max_parallel), enrich passes are merged by key, results are cached raw and grouped on read. A scheduler re-runs jobs older than refresh_minutes. Single-flight; retries after 5 minutes on failure. Each job config names its provider.&#10;&#10;read-only-agent: Only MCP tools on the job's allow list run; shell, files and other tools are rejected. Copilot: job permission handler, sessions deleted after each run. Claude: PreToolUse hook, transcripts not saved. Job sessions never appear in the session list.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;opacity=30;textOpacity=40;" vertex="1" parent="backend">
+            <mxGeometry as="geometry" x="30" y="215" width="280" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-adapter" label="&lt;b&gt;Claude adapter&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;Agent SDK + transcripts&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;PreToolUse hook&lt;/font&gt;" tooltip="SessionProvider implementation for Claude Code: reads transcripts, controls sessions through the Claude Agent SDK, enforces protected operations with a PreToolUse hook.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;opacity=30;textOpacity=40;" vertex="1" parent="backend">
+            <mxGeometry as="geometry" x="30" y="340" width="280" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="user-uses-spa" label="" tooltip="Uses the web UI">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="user" target="spa">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="user-uses-terminal" label="" tooltip="Runs and resumes sessions in a terminal">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="user" target="terminal-cli">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="40" y="105" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="user-uses-claude-terminal" label="" tooltip="Runs and resumes Claude Code sessions">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="user" target="claude-terminal">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="40" y="1005" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="spa-to-backend" label="&lt;b&gt;1.&lt;/b&gt; HTTP + SSE" tooltip="REST/JSON calls and an SSE stream for live session events and permission requests">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#d9480f;strokeWidth=3;fontColor=#d9480f;" edge="1" parent="1" source="spa" target="backend">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="launcher-starts-backend" label="" tooltip="Starts and restarts the backend at logon">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.0385;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="launcher" target="backend">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="backend-uses-index" label="" tooltip="Indexer updates it incrementally; list and search read it">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.0000;exitY=0.2500;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="backend" target="search-index">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="backend-uses-app-data" label="" tooltip="Reads config and prompts per request; writes pins and job caches">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.0000;exitY=0.8269;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.7778;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="backend" target="app-data">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="job-runner-writes-cache" label="" tooltip="Writes data/cache/&lt;job&gt;.json">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.0000;exitY=0.8333;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.2222;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="job-runner" target="app-data">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="380" y="590" />
+                <mxPoint x="380" y="680" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="job-runner-uses-copilot" label="" tooltip="Runs throwaway sessions for Copilot jobs">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="job-runner" target="copilot-adapter">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="job-runner-uses-claude" label="" tooltip="Runs throwaway sessions for Claude jobs">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="job-runner" target="claude-adapter">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-reads-store" label="" tooltip="Reads sessions and search text">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.2500;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="copilot-adapter" target="session-store">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-reads-state" label="&lt;b&gt;2.&lt;/b&gt; read, ownership" tooltip="Parses threads; checks lock pids for ownership">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.9500;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.1300;entryY=1.0000;entryDx=0;entryDy=0;strokeColor=#d9480f;strokeWidth=3;fontColor=#d9480f;" edge="1" parent="1" source="copilot-adapter" target="session-state">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-controls-runtime" label="&lt;b&gt;3.&lt;/b&gt; SDK control" tooltip="Create, resume, send, abort, release through the Copilot SDK">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.6667;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.6667;entryDx=0;entryDy=0;strokeColor=#d9480f;strokeWidth=3;fontColor=#d9480f;" edge="1" parent="1" source="copilot-adapter" target="copilot-runtime">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-reads-customizations" label="" tooltip="Reads agent and prompt files">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.1667;exitDx=0;exitDy=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="copilot-adapter" target="customization-files">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="930" y="405" />
+                <mxPoint x="930" y="250" />
+                <mxPoint x="1450" y="250" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="runtime-calls-model" label="&lt;b&gt;4.&lt;/b&gt; prompts" tooltip="Sends prompts and context for web-held and job sessions; receives model responses">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.3889;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#d9480f;strokeWidth=3;fontColor=#d9480f;" edge="1" parent="1" source="copilot-runtime" target="model-service">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="runtime-writes-state" label="&lt;b&gt;5.&lt;/b&gt; write" tooltip="The runtime appends events.jsonl and holds an inuse.&lt;pid&gt;.lock for each attached session">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.0909;exitY=0.0000;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.6667;entryDx=0;entryDy=0;strokeColor=#d9480f;strokeWidth=3;fontColor=#d9480f;" edge="1" parent="1" source="copilot-runtime" target="session-state">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1000" y="120" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="runtime-writes-store" label="&lt;b&gt;6.&lt;/b&gt; write (verify)" tooltip="Records web-held sessions in the SQLite session store">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.3182;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.7000;entryY=0.0000;entryDx=0;entryDy=0;strokeColor=#d9480f;strokeWidth=3;fontColor=#d9480f;" edge="1" parent="1" source="copilot-runtime" target="session-store">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1050" y="30" />
+                <mxPoint x="560" y="30" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="terminal-writes-store" label="" tooltip="The CLI maintains the SQLite session store">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="terminal-cli" target="session-store">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="terminal-writes-state" label="" tooltip="A terminal CLI appends events.jsonl and holds its own lock; the backend session watcher drops the web attachment when it sees a foreign live lock">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="terminal-cli" target="session-state">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="220" y="0" />
+                <mxPoint x="790" y="0" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="runtime-calls-mcp" label="" tooltip="Web-held sessions load the user's MCP servers (config discovery) under the web permission handler; job sessions may call only allow-listed tools">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.7727;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.3125;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="copilot-runtime" target="mcp-server">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1150" y="540" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="runtime-calls-mcp-claude" label="" tooltip="Web-held sessions use the user's MCP servers; job sessions only allow-listed tools">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.7727;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.6875;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-runtime" target="mcp-server">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1150" y="570" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-controls-runtime" label="" tooltip="Create, resume, send, interrupt, disconnect through the Agent SDK">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-adapter" target="claude-runtime">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-calls-model" label="" tooltip="Sends prompts and context; receives responses">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-runtime" target="anthropic-api">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-reads-transcripts" label="" tooltip="Lists sessions and reads messages through the Agent SDK and subagent files">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.2500;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-adapter" target="claude-transcripts">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-reads-status" label="" tooltip="Finds live foreign processes holding a session">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.9500;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.1300;entryY=0.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-adapter" target="claude-status">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-reads-config" label="" tooltip="Reads agents and skills for the pickers">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.8333;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-adapter" target="claude-config">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="930" y="715" />
+                <mxPoint x="930" y="880" />
+                <mxPoint x="1450" y="880" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-runtime-writes-status" label="" tooltip="Writes its process status file">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.0909;exitY=1.0000;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-runtime" target="claude-status">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1000" y="1005" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-runtime-writes-transcripts" label="" tooltip="Appends the transcript for web-held sessions (not for job sessions)">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.3182;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.7000;entryY=1.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-runtime" target="claude-transcripts">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1050" y="1090" />
+                <mxPoint x="560" y="1090" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-terminal-writes-transcripts" label="" tooltip="Appends the transcript">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-terminal" target="claude-transcripts">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-terminal-writes-status" label="" tooltip="Writes its process status file">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-terminal" target="claude-status">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="220" y="1120" />
+                <mxPoint x="790" y="1120" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <mxCell id="notes" value="&lt;b&gt;1.&lt;/b&gt; POST create, take-over or send&lt;br&gt;&lt;b&gt;2.&lt;/b&gt; Refuse if a terminal holds the session&lt;br&gt;&lt;b&gt;3.&lt;/b&gt; Copilot SDK create or resume and send&lt;br&gt;&lt;b&gt;4.&lt;/b&gt; Runtime calls the model&lt;br&gt;&lt;b&gt;5.&lt;/b&gt; Events recorded&lt;br&gt;&lt;b&gt;6.&lt;/b&gt; Session recorded (verify)" style="whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#ffffff;strokeColor=#999999;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="130" y="1150" width="760" height="130" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="flow-start-and-control-claude" name="Control a Claude session">
+    <mxGraphModel grid="1" gridSize="10" page="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="&lt;b&gt;Control a Claude session&lt;/b&gt;" style="text;html=1;fontSize=20;align=left;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="20" y="-70" width="700" height="30" />
+        </mxCell>
+        <UserObject id="user" label="&lt;b&gt;Developer&lt;/b&gt;" tooltip="The single local user. Works in a browser and in terminals running Copilot CLI or Claude Code.">
+          <mxCell style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="20" y="520" width="40" height="80" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="backend" label="&lt;b&gt;FastAPI backend&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;core: API, indexer, permissions, pins&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;127.0.0.1:8770, Host check on all routes&lt;/font&gt;" tooltip="Python FastAPI app: a provider-neutral core (API, search indexer, permission policy, pins) plus one adapter per provider.&#10;&#10;local-only-access: Loopback bind. Required: Host must be localhost or 127.0.0.1 on every route, including the read API and static files (blocks DNS rebinding). Guards on /api/control: Origin (when present) must have a loopback hostname, and every non-GET request must carry the X-Requested-With: copilot-ui header.&#10;&#10;human-in-the-loop-permissions: One policy in the core decides auto or ask; Allow all is applied by the app, not the runtime. Ask-list matches (git push, git reset --hard, .env writes, appsettings.Production.json) always show a card. Copilot enforces this in the permission handler, which also always asks for sandbox-bypass or managed-approval requests; Claude uses a PreToolUse hook plus can_use_tool.">
+          <mxCell style="swimlane;startSize=60;rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontStyle=0;collapsible=0;container=1;swimlaneLine=0;swimlaneFillColor=#f4faf3;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="420" y="300" width="340" height="520" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="spa" label="&lt;b&gt;React SPA&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;provider chip and filter&lt;/font&gt;" tooltip="React 18 + TypeScript + Vite single page app: session list, thread view, composer and permission cards, new-session dialog, and a job-results screen. Hash routing. UI state in localStorage (theme, panel open/closed, panel width, filters, expanded groups). Sessions carry a provider chip; controls follow the provider's capabilities.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="520" width="180" height="80" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="launcher" label="&lt;b&gt;Always-on launcher&lt;/b&gt;" tooltip="Windows scheduled task CopilotSessionsUI runs pythonw.exe scripts/serve.py at logon (windowless, UTF-8 log, restart 3 times at 1 minute). Mac equivalent: a LaunchAgent with RunAtLoad and KeepAlive.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="290" width="180" height="60" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="search-index" label="&lt;b&gt;Search index&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;data/index.db (FTS5)&lt;/font&gt;" tooltip="data/index.db (SQLite FTS5): session metadata and text from both providers. Rebuildable.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="390" width="180" height="80" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="app-data" label="&lt;b&gt;App data and config&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;pins, cache, jobs&lt;/font&gt;" tooltip="data/pins.json, data/cache/&lt;job&gt;.json (raw job results), data/jobs/ (working folder of job sessions, hidden from the session list), config/&lt;job&gt;.json and prompt files (all job behavior), backend/ask-rules.json, config/providers.json, logs/server.log.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="660" width="180" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="terminal-cli" label="&lt;b&gt;Copilot CLI&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;terminal&lt;/font&gt;" tooltip="Interactive Copilot CLI processes. Own a session while it is open; write events.jsonl and inuse.&lt;pid&gt;.lock in the session folder.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="60" width="180" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="session-store" label="&lt;b&gt;Copilot session store&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;session-store.db&lt;/font&gt;" tooltip="~/.copilot/session-store.db (SQLite, opened read-only): sessions, turns, checkpoints, session_files, session_refs, FTS5 search_index, assistant_usage_events.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="420" y="60" width="200" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="session-state" label="&lt;b&gt;Copilot session state&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;events.jsonl, lock files&lt;/font&gt;" tooltip="~/.copilot/session-state/&lt;id&gt;/ with events.jsonl (append-only event log), workspace.yaml, and inuse.&lt;pid&gt;.lock files used to detect live sessions.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="690" y="60" width="200" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="customization-files" label="&lt;b&gt;Copilot agents, prompts&lt;/b&gt;" tooltip="~/.copilot/agents, ~/.copilot/prompts, &lt;cwd&gt;/.github/agents and &lt;cwd&gt;/.github/prompts, listed for the pickers.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="1340" y="60" width="220" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-runtime" label="&lt;b&gt;Copilot runtime&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;SDK-spawned&lt;/font&gt;" tooltip="copilot executable started by the Copilot SDK over stdio (COPILOT_SDK_DEFAULT_CONNECTION=stdio, RuntimeConnection.for_spawned_stdio(find_cli())). One runtime process hosts every web-held Copilot session and every Copilot job session. Writes its own inuse lock and events.jsonl.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="980" y="390" width="220" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="model-service" label="&lt;b&gt;Copilot model service&lt;/b&gt;" tooltip="Cloud service that runs the models. Prompts and the context the runtime includes (which can contain file contents and tool results) leave the machine.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="1340" y="390" width="220" height="70" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="mcp-server" label="&lt;b&gt;MCP servers&lt;/b&gt;" tooltip="MCP servers the user is already signed in to, loaded through the runtime's config discovery into web-held and job sessions. Job configs name the tools a job may call.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="1340" y="515" width="220" height="80" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-runtime" label="&lt;b&gt;Claude Code runtime&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;SDK-spawned&lt;/font&gt;" tooltip="Claude Code processes started by the Agent SDK for web-held and job sessions.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="980" y="640" width="220" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="anthropic-api" label="&lt;b&gt;Claude model service&lt;/b&gt;" tooltip="Cloud service that runs the models. Prompts and context leave the machine.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="1340" y="650" width="220" height="70" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-terminal" label="&lt;b&gt;Claude Code&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;terminal or IDE&lt;/font&gt;" tooltip="Interactive Claude Code processes. A session they hold is read-only in the web UI.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="960" width="180" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-transcripts" label="&lt;b&gt;Claude transcripts&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;~/.claude/projects&lt;/font&gt;" tooltip="~/.claude/projects/&lt;encoded-cwd&gt;/&lt;session-id&gt;.jsonl, plus subagent files.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="420" y="960" width="200" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-status" label="&lt;b&gt;Claude process status&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;~/.claude/sessions&lt;/font&gt;" tooltip="~/.claude/sessions/&lt;pid&gt;.json. Undocumented format, isolated in one module.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="690" y="960" width="200" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-config" label="&lt;b&gt;Claude agents, skills, settings&lt;/b&gt;" tooltip="~/.claude and &lt;cwd&gt;/.claude.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="1340" y="960" width="220" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-adapter" label="&lt;b&gt;Copilot adapter&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;Copilot SDK + CLI files&lt;/font&gt;" tooltip="SessionProvider implementation for Copilot: reads the CLI files, controls sessions through the Copilot SDK.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;opacity=30;textOpacity=40;" vertex="1" parent="backend">
+            <mxGeometry as="geometry" x="30" y="90" width="280" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="job-runner" label="&lt;b&gt;Agent job runner&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;read-only agents, provider per job&lt;/font&gt;" tooltip="Generic, config-driven job runner inside the backend. Per refresh: shards run as separate throwaway agent sessions in parallel (max_parallel), enrich passes are merged by key, results are cached raw and grouped on read. A scheduler re-runs jobs older than refresh_minutes. Single-flight; retries after 5 minutes on failure. Each job config names its provider.&#10;&#10;read-only-agent: Only MCP tools on the job's allow list run; shell, files and other tools are rejected. Copilot: job permission handler, sessions deleted after each run. Claude: PreToolUse hook, transcripts not saved. Job sessions never appear in the session list.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;opacity=30;textOpacity=40;" vertex="1" parent="backend">
+            <mxGeometry as="geometry" x="30" y="215" width="280" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-adapter" label="&lt;b&gt;Claude adapter&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;Agent SDK + transcripts&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;PreToolUse hook&lt;/font&gt;" tooltip="SessionProvider implementation for Claude Code: reads transcripts, controls sessions through the Claude Agent SDK, enforces protected operations with a PreToolUse hook.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="backend">
+            <mxGeometry as="geometry" x="30" y="340" width="280" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="user-uses-spa" label="" tooltip="Uses the web UI">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="user" target="spa">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="user-uses-terminal" label="" tooltip="Runs and resumes sessions in a terminal">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="user" target="terminal-cli">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="40" y="105" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="user-uses-claude-terminal" label="" tooltip="Runs and resumes Claude Code sessions">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="user" target="claude-terminal">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="40" y="1005" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="spa-to-backend" label="&lt;b&gt;1.&lt;/b&gt; HTTP + SSE" tooltip="REST/JSON calls and an SSE stream for live session events and permission requests">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#d9480f;strokeWidth=3;fontColor=#d9480f;" edge="1" parent="1" source="spa" target="backend">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="launcher-starts-backend" label="" tooltip="Starts and restarts the backend at logon">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.0385;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="launcher" target="backend">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="backend-uses-index" label="" tooltip="Indexer updates it incrementally; list and search read it">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.0000;exitY=0.2500;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="backend" target="search-index">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="backend-uses-app-data" label="" tooltip="Reads config and prompts per request; writes pins and job caches">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.0000;exitY=0.8269;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.7778;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="backend" target="app-data">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="job-runner-writes-cache" label="" tooltip="Writes data/cache/&lt;job&gt;.json">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.0000;exitY=0.8333;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.2222;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="job-runner" target="app-data">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="380" y="590" />
+                <mxPoint x="380" y="680" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="job-runner-uses-copilot" label="" tooltip="Runs throwaway sessions for Copilot jobs">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="job-runner" target="copilot-adapter">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="job-runner-uses-claude" label="" tooltip="Runs throwaway sessions for Claude jobs">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="job-runner" target="claude-adapter">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-reads-store" label="" tooltip="Reads sessions and search text">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.2500;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="copilot-adapter" target="session-store">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-reads-state" label="" tooltip="Parses threads; checks lock pids for ownership">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.9500;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.1300;entryY=1.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="copilot-adapter" target="session-state">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-controls-runtime" label="" tooltip="Create, resume, send, abort, release through the Copilot SDK">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.6667;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.6667;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="copilot-adapter" target="copilot-runtime">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-reads-customizations" label="" tooltip="Reads agent and prompt files">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.1667;exitDx=0;exitDy=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="copilot-adapter" target="customization-files">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="930" y="405" />
+                <mxPoint x="930" y="250" />
+                <mxPoint x="1450" y="250" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="runtime-calls-model" label="" tooltip="Sends prompts and context for web-held and job sessions; receives model responses">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.3889;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="copilot-runtime" target="model-service">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="runtime-writes-state" label="" tooltip="The runtime appends events.jsonl and holds an inuse.&lt;pid&gt;.lock for each attached session">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.0909;exitY=0.0000;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.6667;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="copilot-runtime" target="session-state">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1000" y="120" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="runtime-writes-store" label="" tooltip="Records web-held sessions in the SQLite session store">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.3182;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.7000;entryY=0.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="copilot-runtime" target="session-store">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1050" y="30" />
+                <mxPoint x="560" y="30" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="terminal-writes-store" label="" tooltip="The CLI maintains the SQLite session store">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="terminal-cli" target="session-store">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="terminal-writes-state" label="" tooltip="A terminal CLI appends events.jsonl and holds its own lock; the backend session watcher drops the web attachment when it sees a foreign live lock">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="terminal-cli" target="session-state">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="220" y="0" />
+                <mxPoint x="790" y="0" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="runtime-calls-mcp" label="" tooltip="Web-held sessions load the user's MCP servers (config discovery) under the web permission handler; job sessions may call only allow-listed tools">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.7727;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.3125;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="copilot-runtime" target="mcp-server">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1150" y="540" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="runtime-calls-mcp-claude" label="" tooltip="Web-held sessions use the user's MCP servers; job sessions only allow-listed tools">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.7727;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.6875;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-runtime" target="mcp-server">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1150" y="570" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-controls-runtime" label="&lt;b&gt;3.&lt;/b&gt; SDK control + hook" tooltip="Create, resume, send, interrupt, disconnect through the Agent SDK">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#d9480f;strokeWidth=3;fontColor=#d9480f;" edge="1" parent="1" source="claude-adapter" target="claude-runtime">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-calls-model" label="&lt;b&gt;4.&lt;/b&gt; prompts" tooltip="Sends prompts and context; receives responses">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#d9480f;strokeWidth=3;fontColor=#d9480f;" edge="1" parent="1" source="claude-runtime" target="anthropic-api">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-reads-transcripts" label="" tooltip="Lists sessions and reads messages through the Agent SDK and subagent files">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.2500;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-adapter" target="claude-transcripts">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-reads-status" label="&lt;b&gt;2.&lt;/b&gt; ownership" tooltip="Finds live foreign processes holding a session">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.9500;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.1300;entryY=0.0000;entryDx=0;entryDy=0;strokeColor=#d9480f;strokeWidth=3;fontColor=#d9480f;" edge="1" parent="1" source="claude-adapter" target="claude-status">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-reads-config" label="" tooltip="Reads agents and skills for the pickers">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.8333;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-adapter" target="claude-config">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="930" y="715" />
+                <mxPoint x="930" y="880" />
+                <mxPoint x="1450" y="880" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-runtime-writes-status" label="" tooltip="Writes its process status file">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.0909;exitY=1.0000;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-runtime" target="claude-status">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1000" y="1005" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-runtime-writes-transcripts" label="&lt;b&gt;5.&lt;/b&gt; write" tooltip="Appends the transcript for web-held sessions (not for job sessions)">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.3182;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.7000;entryY=1.0000;entryDx=0;entryDy=0;strokeColor=#d9480f;strokeWidth=3;fontColor=#d9480f;" edge="1" parent="1" source="claude-runtime" target="claude-transcripts">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1050" y="1090" />
+                <mxPoint x="560" y="1090" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-terminal-writes-transcripts" label="" tooltip="Appends the transcript">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-terminal" target="claude-transcripts">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-terminal-writes-status" label="" tooltip="Writes its process status file">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-terminal" target="claude-status">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="220" y="1120" />
+                <mxPoint x="790" y="1120" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <mxCell id="notes" value="&lt;b&gt;1.&lt;/b&gt; POST create, take-over or send&lt;br&gt;&lt;b&gt;2.&lt;/b&gt; Refuse if a terminal or IDE holds the session&lt;br&gt;&lt;b&gt;3.&lt;/b&gt; ClaudeSDKClient create or resume and query&lt;br&gt;&lt;b&gt;4.&lt;/b&gt; Runtime calls the model&lt;br&gt;&lt;b&gt;5.&lt;/b&gt; Transcript recorded" style="whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#ffffff;strokeColor=#999999;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="130" y="1150" width="760" height="130" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="flow-job-refresh" name="Agent job refresh">
+    <mxGraphModel grid="1" gridSize="10" page="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="&lt;b&gt;Agent job refresh&lt;/b&gt;" style="text;html=1;fontSize=20;align=left;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="20" y="-70" width="700" height="30" />
+        </mxCell>
+        <UserObject id="user" label="&lt;b&gt;Developer&lt;/b&gt;" tooltip="The single local user. Works in a browser and in terminals running Copilot CLI or Claude Code.">
+          <mxCell style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="20" y="520" width="40" height="80" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="backend" label="&lt;b&gt;FastAPI backend&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;core: API, indexer, permissions, pins&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;127.0.0.1:8770, Host check on all routes&lt;/font&gt;" tooltip="Python FastAPI app: a provider-neutral core (API, search indexer, permission policy, pins) plus one adapter per provider.&#10;&#10;local-only-access: Loopback bind. Required: Host must be localhost or 127.0.0.1 on every route, including the read API and static files (blocks DNS rebinding). Guards on /api/control: Origin (when present) must have a loopback hostname, and every non-GET request must carry the X-Requested-With: copilot-ui header.&#10;&#10;human-in-the-loop-permissions: One policy in the core decides auto or ask; Allow all is applied by the app, not the runtime. Ask-list matches (git push, git reset --hard, .env writes, appsettings.Production.json) always show a card. Copilot enforces this in the permission handler, which also always asks for sandbox-bypass or managed-approval requests; Claude uses a PreToolUse hook plus can_use_tool.">
+          <mxCell style="swimlane;startSize=60;rounded=1;arcSize=4;whiteSpace=wrap;html=1;fontStyle=0;collapsible=0;container=1;swimlaneLine=0;swimlaneFillColor=#f4faf3;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="420" y="300" width="340" height="520" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="spa" label="&lt;b&gt;React SPA&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;provider chip and filter&lt;/font&gt;" tooltip="React 18 + TypeScript + Vite single page app: session list, thread view, composer and permission cards, new-session dialog, and a job-results screen. Hash routing. UI state in localStorage (theme, panel open/closed, panel width, filters, expanded groups). Sessions carry a provider chip; controls follow the provider's capabilities.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="520" width="180" height="80" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="launcher" label="&lt;b&gt;Always-on launcher&lt;/b&gt;" tooltip="Windows scheduled task CopilotSessionsUI runs pythonw.exe scripts/serve.py at logon (windowless, UTF-8 log, restart 3 times at 1 minute). Mac equivalent: a LaunchAgent with RunAtLoad and KeepAlive.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="290" width="180" height="60" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="search-index" label="&lt;b&gt;Search index&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;data/index.db (FTS5)&lt;/font&gt;" tooltip="data/index.db (SQLite FTS5): session metadata and text from both providers. Rebuildable.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="390" width="180" height="80" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="app-data" label="&lt;b&gt;App data and config&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;pins, cache, jobs&lt;/font&gt;" tooltip="data/pins.json, data/cache/&lt;job&gt;.json (raw job results), data/jobs/ (working folder of job sessions, hidden from the session list), config/&lt;job&gt;.json and prompt files (all job behavior), backend/ask-rules.json, config/providers.json, logs/server.log.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="660" width="180" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="terminal-cli" label="&lt;b&gt;Copilot CLI&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;terminal&lt;/font&gt;" tooltip="Interactive Copilot CLI processes. Own a session while it is open; write events.jsonl and inuse.&lt;pid&gt;.lock in the session folder.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="60" width="180" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="session-store" label="&lt;b&gt;Copilot session store&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;session-store.db&lt;/font&gt;" tooltip="~/.copilot/session-store.db (SQLite, opened read-only): sessions, turns, checkpoints, session_files, session_refs, FTS5 search_index, assistant_usage_events.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="420" y="60" width="200" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="session-state" label="&lt;b&gt;Copilot session state&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;events.jsonl, lock files&lt;/font&gt;" tooltip="~/.copilot/session-state/&lt;id&gt;/ with events.jsonl (append-only event log), workspace.yaml, and inuse.&lt;pid&gt;.lock files used to detect live sessions.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="690" y="60" width="200" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="customization-files" label="&lt;b&gt;Copilot agents, prompts&lt;/b&gt;" tooltip="~/.copilot/agents, ~/.copilot/prompts, &lt;cwd&gt;/.github/agents and &lt;cwd&gt;/.github/prompts, listed for the pickers.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="1340" y="60" width="220" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-runtime" label="&lt;b&gt;Copilot runtime&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;SDK-spawned&lt;/font&gt;" tooltip="copilot executable started by the Copilot SDK over stdio (COPILOT_SDK_DEFAULT_CONNECTION=stdio, RuntimeConnection.for_spawned_stdio(find_cli())). One runtime process hosts every web-held Copilot session and every Copilot job session. Writes its own inuse lock and events.jsonl.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="980" y="390" width="220" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="model-service" label="&lt;b&gt;Copilot model service&lt;/b&gt;" tooltip="Cloud service that runs the models. Prompts and the context the runtime includes (which can contain file contents and tool results) leave the machine.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="1340" y="390" width="220" height="70" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="mcp-server" label="&lt;b&gt;MCP servers&lt;/b&gt;" tooltip="MCP servers the user is already signed in to, loaded through the runtime's config discovery into web-held and job sessions. Job configs name the tools a job may call.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="1340" y="515" width="220" height="80" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-runtime" label="&lt;b&gt;Claude Code runtime&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;SDK-spawned&lt;/font&gt;" tooltip="Claude Code processes started by the Agent SDK for web-held and job sessions.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="980" y="640" width="220" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="anthropic-api" label="&lt;b&gt;Claude model service&lt;/b&gt;" tooltip="Cloud service that runs the models. Prompts and context leave the machine.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="1340" y="650" width="220" height="70" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-terminal" label="&lt;b&gt;Claude Code&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;terminal or IDE&lt;/font&gt;" tooltip="Interactive Claude Code processes. A session they hold is read-only in the web UI.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="130" y="960" width="180" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-transcripts" label="&lt;b&gt;Claude transcripts&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;~/.claude/projects&lt;/font&gt;" tooltip="~/.claude/projects/&lt;encoded-cwd&gt;/&lt;session-id&gt;.jsonl, plus subagent files.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="420" y="960" width="200" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-status" label="&lt;b&gt;Claude process status&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;~/.claude/sessions&lt;/font&gt;" tooltip="~/.claude/sessions/&lt;pid&gt;.json. Undocumented format, isolated in one module.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="690" y="960" width="200" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-config" label="&lt;b&gt;Claude agents, skills, settings&lt;/b&gt;" tooltip="~/.claude and &lt;cwd&gt;/.claude.">
+          <mxCell style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=12;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;opacity=30;textOpacity=40;" vertex="1" parent="1">
+            <mxGeometry as="geometry" x="1340" y="960" width="220" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-adapter" label="&lt;b&gt;Copilot adapter&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;Copilot SDK + CLI files&lt;/font&gt;" tooltip="SessionProvider implementation for Copilot: reads the CLI files, controls sessions through the Copilot SDK.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="backend">
+            <mxGeometry as="geometry" x="30" y="90" width="280" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="job-runner" label="&lt;b&gt;Agent job runner&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;read-only agents, provider per job&lt;/font&gt;" tooltip="Generic, config-driven job runner inside the backend. Per refresh: shards run as separate throwaway agent sessions in parallel (max_parallel), enrich passes are merged by key, results are cached raw and grouped on read. A scheduler re-runs jobs older than refresh_minutes. Single-flight; retries after 5 minutes on failure. Each job config names its provider.&#10;&#10;read-only-agent: Only MCP tools on the job's allow list run; shell, files and other tools are rejected. Copilot: job permission handler, sessions deleted after each run. Claude: PreToolUse hook, transcripts not saved. Job sessions never appear in the session list.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="backend">
+            <mxGeometry as="geometry" x="30" y="215" width="280" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-adapter" label="&lt;b&gt;Claude adapter&lt;/b&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;Agent SDK + transcripts&lt;/font&gt;&lt;br&gt;&lt;font style='font-size:10px'&gt;PreToolUse hook&lt;/font&gt;" tooltip="SessionProvider implementation for Claude Code: reads transcripts, controls sessions through the Claude Agent SDK, enforces protected operations with a PreToolUse hook.">
+          <mxCell style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fontColor=#000000;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="backend">
+            <mxGeometry as="geometry" x="30" y="340" width="280" height="90" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="user-uses-spa" label="" tooltip="Uses the web UI">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="user" target="spa">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="user-uses-terminal" label="" tooltip="Runs and resumes sessions in a terminal">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="user" target="terminal-cli">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="40" y="105" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="user-uses-claude-terminal" label="" tooltip="Runs and resumes Claude Code sessions">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="user" target="claude-terminal">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="40" y="1005" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="spa-to-backend" label="&lt;b&gt;8.&lt;/b&gt; HTTP + SSE" tooltip="REST/JSON calls and an SSE stream for live session events and permission requests">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#d9480f;strokeWidth=3;fontColor=#d9480f;" edge="1" parent="1" source="spa" target="backend">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="launcher-starts-backend" label="" tooltip="Starts and restarts the backend at logon">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.0385;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="launcher" target="backend">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="backend-uses-index" label="" tooltip="Indexer updates it incrementally; list and search read it">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.0000;exitY=0.2500;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="backend" target="search-index">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="backend-uses-app-data" label="" tooltip="Reads config and prompts per request; writes pins and job caches">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.0000;exitY=0.8269;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.7778;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="backend" target="app-data">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="job-runner-writes-cache" label="&lt;b&gt;7.&lt;/b&gt; job cache" tooltip="Writes data/cache/&lt;job&gt;.json">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.0000;exitY=0.8333;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.2222;entryDx=0;entryDy=0;strokeColor=#d9480f;strokeWidth=3;fontColor=#d9480f;" edge="1" parent="1" source="job-runner" target="app-data">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="380" y="590" />
+                <mxPoint x="380" y="680" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="job-runner-uses-copilot" label="&lt;b&gt;1.&lt;/b&gt; jobs" tooltip="Runs throwaway sessions for Copilot jobs">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;strokeColor=#d9480f;strokeWidth=3;fontColor=#d9480f;" edge="1" parent="1" source="job-runner" target="copilot-adapter">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="job-runner-uses-claude" label="&lt;b&gt;2.&lt;/b&gt; jobs" tooltip="Runs throwaway sessions for Claude jobs">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;strokeColor=#d9480f;strokeWidth=3;fontColor=#d9480f;" edge="1" parent="1" source="job-runner" target="claude-adapter">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-reads-store" label="" tooltip="Reads sessions and search text">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.2500;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="copilot-adapter" target="session-store">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-reads-state" label="" tooltip="Parses threads; checks lock pids for ownership">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.9500;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.1300;entryY=1.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="copilot-adapter" target="session-state">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-controls-runtime" label="" tooltip="Create, resume, send, abort, release through the Copilot SDK">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.6667;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.6667;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="copilot-adapter" target="copilot-runtime">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="copilot-reads-customizations" label="" tooltip="Reads agent and prompt files">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.1667;exitDx=0;exitDy=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="copilot-adapter" target="customization-files">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="930" y="405" />
+                <mxPoint x="930" y="250" />
+                <mxPoint x="1450" y="250" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="runtime-calls-model" label="&lt;b&gt;3.&lt;/b&gt; prompts" tooltip="Sends prompts and context for web-held and job sessions; receives model responses">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.3889;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#d9480f;strokeWidth=3;fontColor=#d9480f;" edge="1" parent="1" source="copilot-runtime" target="model-service">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="runtime-writes-state" label="" tooltip="The runtime appends events.jsonl and holds an inuse.&lt;pid&gt;.lock for each attached session">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.0909;exitY=0.0000;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.6667;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="copilot-runtime" target="session-state">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1000" y="120" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="runtime-writes-store" label="" tooltip="Records web-held sessions in the SQLite session store">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.3182;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.7000;entryY=0.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="copilot-runtime" target="session-store">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1050" y="30" />
+                <mxPoint x="560" y="30" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="terminal-writes-store" label="" tooltip="The CLI maintains the SQLite session store">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="terminal-cli" target="session-store">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="terminal-writes-state" label="" tooltip="A terminal CLI appends events.jsonl and holds its own lock; the backend session watcher drops the web attachment when it sees a foreign live lock">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="terminal-cli" target="session-state">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="220" y="0" />
+                <mxPoint x="790" y="0" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="runtime-calls-mcp" label="&lt;b&gt;5.&lt;/b&gt; MCP" tooltip="Web-held sessions load the user's MCP servers (config discovery) under the web permission handler; job sessions may call only allow-listed tools">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.7727;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.3125;entryDx=0;entryDy=0;strokeColor=#d9480f;strokeWidth=3;fontColor=#d9480f;" edge="1" parent="1" source="copilot-runtime" target="mcp-server">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1150" y="540" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="runtime-calls-mcp-claude" label="&lt;b&gt;6.&lt;/b&gt; MCP" tooltip="Web-held sessions use the user's MCP servers; job sessions only allow-listed tools">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.7727;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.6875;entryDx=0;entryDy=0;strokeColor=#d9480f;strokeWidth=3;fontColor=#d9480f;" edge="1" parent="1" source="claude-runtime" target="mcp-server">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1150" y="570" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-controls-runtime" label="" tooltip="Create, resume, send, interrupt, disconnect through the Agent SDK">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-adapter" target="claude-runtime">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-calls-model" label="&lt;b&gt;4.&lt;/b&gt; prompts" tooltip="Sends prompts and context; receives responses">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#d9480f;strokeWidth=3;fontColor=#d9480f;" edge="1" parent="1" source="claude-runtime" target="anthropic-api">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-reads-transcripts" label="" tooltip="Lists sessions and reads messages through the Agent SDK and subagent files">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.2500;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-adapter" target="claude-transcripts">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-reads-status" label="" tooltip="Finds live foreign processes holding a session">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.9500;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.1300;entryY=0.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-adapter" target="claude-status">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-reads-config" label="" tooltip="Reads agents and skills for the pickers">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.8333;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-adapter" target="claude-config">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="930" y="715" />
+                <mxPoint x="930" y="880" />
+                <mxPoint x="1450" y="880" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-runtime-writes-status" label="" tooltip="Writes its process status file">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.0909;exitY=1.0000;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-runtime" target="claude-status">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1000" y="1005" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-runtime-writes-transcripts" label="" tooltip="Appends the transcript for web-held sessions (not for job sessions)">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.3182;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.7000;entryY=1.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-runtime" target="claude-transcripts">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="1050" y="1090" />
+                <mxPoint x="560" y="1090" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-terminal-writes-transcripts" label="" tooltip="Appends the transcript">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-terminal" target="claude-transcripts">
+            <mxGeometry as="geometry" relative="1" />
+          </mxCell>
+        </UserObject>
+        <UserObject id="claude-terminal-writes-status" label="" tooltip="Writes its process status file">
+          <mxCell style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;labelBackgroundColor=#ffffff;jumpStyle=arc;endArrow=block;endFill=1;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;strokeColor=#cccccc;" edge="1" parent="1" source="claude-terminal" target="claude-status">
+            <mxGeometry as="geometry" relative="1">
+              <Array as="points">
+                <mxPoint x="220" y="1120" />
+                <mxPoint x="790" y="1120" />
+              </Array>
+            </mxGeometry>
+          </mxCell>
+        </UserObject>
+        <mxCell id="notes" value="&lt;b&gt;1.&lt;/b&gt; Copilot job: run shards&lt;br&gt;&lt;b&gt;2.&lt;/b&gt; Claude job: run shards&lt;br&gt;&lt;b&gt;3.&lt;/b&gt; Copilot job agent runs on its model&lt;br&gt;&lt;b&gt;4.&lt;/b&gt; Claude job agent runs on its model&lt;br&gt;&lt;b&gt;5.&lt;/b&gt; Copilot agent calls allow-listed tools&lt;br&gt;&lt;b&gt;6.&lt;/b&gt; Claude agent calls allow-listed tools&lt;br&gt;&lt;b&gt;7.&lt;/b&gt; Merge and write the cache&lt;br&gt;&lt;b&gt;8.&lt;/b&gt; UI reads grouped items" style="whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#ffffff;strokeColor=#999999;" vertex="1" parent="1">
+          <mxGeometry as="geometry" x="130" y="1150" width="760" height="130" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

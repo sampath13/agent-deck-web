@@ -1,0 +1,29 @@
+[project]
+name = "agent-sessions-ui"
+version = "0.1.0"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["backend"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["backend"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# Pattern tables: one regex per line reads better than wrapped regexes.
+"backend/app/changes.py" = ["E501"]
+"backend/app/jobs/setup.py" = ["E501"]  # the prompt text
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+mypy_path = "backend"
+packages = ["app", "tests"]

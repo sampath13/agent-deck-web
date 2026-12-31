@@ -1,0 +1,22 @@
+[
+  {
+    "kind": "shell",
+    "argument": "git push"
+  },
+  {
+    "kind": "shell",
+    "argument": "git reset --hard"
+  },
+  {
+    "kind": "write",
+    "argument": ".env"
+  },
+  {
+    "kind": "write",
+    "argument": ".env.*"
+  },
+  {
+    "kind": "write",
+    "argument": "appsettings.Production.json"
+  }
+]

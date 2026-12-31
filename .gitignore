@@ -1,0 +1,35 @@
+# Runtime data and logs
+data/
+logs/
+
+# Local config and secrets
+config/*.local.json
+# A real job names your tracker site: keep it out of git. The examples stay.
+config/jobs/*.json
+!config/jobs/*.example.json
+config/jobs/*.prompt.md
+!config/jobs/*.example.md
+config/jobs/*.bak
+.env
+.env.*
+*.local
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / frontend build
+node_modules/
+frontend/dist/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo

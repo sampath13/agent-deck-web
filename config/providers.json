@@ -1,0 +1,6 @@
+{
+  "providers": {
+    "copilot": { "enabled": true },
+    "claude": { "enabled": true }
+  }
+}

@@ -1,0 +1,123 @@
+{
+  "title": "My work items",
+  "provider": "copilot",
+  "model": "<cheap-fast-model-id>",
+  "reasoning_effort": "low",
+  "timeout_seconds": 600,
+  "max_parallel": 4,
+  "refresh_minutes": 30,
+  "prompt_file": "work-items.prompt.md",
+  "vars": {
+    "site": "tracker.example.com",
+    "query": "assignee = me",
+    "page_size": 50,
+    "max_pages": 6
+  },
+  "shards": [
+    {
+      "query": "assignee = me AND done = false"
+    },
+    {
+      "query": "assignee = me AND done = true"
+    }
+  ],
+  "allow": [
+    "mcp:{{server}}/get*",
+    "mcp:{{server}}/search*"
+  ],
+  "groups": [
+    {
+      "id": "inflight",
+      "label": "In flight"
+    },
+    {
+      "id": "todo",
+      "label": "Yet to work"
+    },
+    {
+      "id": "done",
+      "label": "Done"
+    }
+  ],
+  "rules": [
+    {
+      "group": "inflight",
+      "status": [
+        "In Progress",
+        "In Review"
+      ]
+    },
+    {
+      "group": "todo",
+      "status": [
+        "Backlog",
+        "Ready"
+      ]
+    },
+    {
+      "group": "done",
+      "status_category": [
+        "Done"
+      ]
+    }
+  ],
+  "default_group": "done",
+  "derive": [
+    {
+      "field": "project",
+      "from": "key",
+      "pattern": "^([A-Za-z0-9]+)-"
+    }
+  ],
+  "filters": [
+    {
+      "field": "project",
+      "label": "Project"
+    }
+  ],
+  "sort": {
+    "field": "updated",
+    "descending": true
+  },
+  "subgroup": {
+    "id_field": "parent",
+    "title_field": "parent_title",
+    "type_field": "parent_type",
+    "stop_type": "Epic",
+    "self_when_type": "Epic",
+    "drop_empty_self": true,
+    "hide_self": true,
+    "label": "Epic",
+    "none_label": "No epic"
+  },
+  "columns": [
+    {
+      "field": "key",
+      "label": "Key",
+      "link": true
+    },
+    {
+      "field": "title",
+      "label": "Title"
+    },
+    {
+      "field": "status",
+      "label": "Status"
+    },
+    {
+      "field": "priority",
+      "label": "Priority"
+    },
+    {
+      "field": "updated",
+      "label": "Updated",
+      "kind": "datetime"
+    }
+  ],
+  "ui": {
+    "item_url": "https://{{site}}/browse/{{key}}",
+    "story_line": "- {{key}}: {{title}} [{{status}}] {{url}}",
+    "message_template": "{{instruction}}\n\nItems:\n{{stories}}",
+    "default_cwd": "/path/to/repo"
+  }
+}
